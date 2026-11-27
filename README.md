@@ -6,6 +6,16 @@ App autónoma en **Kotlin y Jetpack Compose** para encontrar trabajos afines, co
 
 **[Descargar APK 2.13.0](https://github.com/HEYLER1/chambamatch-android/raw/refs/heads/main/apk/ChambaMatch-2.13.0.apk)** · [Guía de uso](docs/GUIA.md) · [Investigación](REFERENCIAS.md) · [Historial](docs/HISTORIAL.md)
 
+## Novedades de 2.13.0
+
+- **Inicio sin esperar al análisis completo:** primero muestra ofertas locales y deja el recálculo en segundo plano, con la navegación disponible.
+- **Aperturas siguientes con vista guardada:** recupera hasta 40 recomendaciones ya evaluadas. Los anuncios completos permanecen guardados.
+- **Primera apertura sin caché:** prepara coincidencias preliminares a partir de hasta 200 anuncios guardados. La etiqueta **Actualizando requisitos…** indica que la evaluación completa aún está pendiente.
+- **Menos trabajo repetido:** reutiliza patrones y texto normalizado, evita evaluar dos veces el mismo perfil y no acumula refrescos periódicos durante la preparación.
+- **Filtros sin bloquear el arranque:** cambiar los filtros puede cancelar el recálculo anterior; el catálogo de países y regiones se carga de forma independiente.
+
+Instala esta APK encima de la versión anterior. **No necesitas borrar datos ni desinstalar.** Se conservan tu perfil, anuncios, favoritos y seguimiento. El inicio se probó en emulador con 600 anuncios; el tiempo real depende de tu celular y sus datos guardados.
+
 ## Instalar y empezar
 
 1. Descarga e instala la APK. Si tienes una versión anterior, instala encima **sin desinstalar** para conservar tu perfil, ofertas y seguimiento. La APK utiliza firma de prueba.
@@ -60,7 +70,7 @@ La revisión se programa **aproximadamente cada hora**, con Internet y batería 
 | Seguimiento | Ofertas guardadas o marcadas Me interesa, cierres, requisitos preparados y estados Pendiente, Preparando, Postulada o Descartada. |
 | Perfil | Datos básicos, opciones adicionales, avisos, importación de ofertas y copias de seguridad. |
 
-El arranque muestra una vista local de hasta 40 recomendaciones sin esperar el análisis completo ni una búsqueda de Internet. En la primera actualización sin caché muestra coincidencias preliminares de hasta 200 anuncios guardados, marcadas como requisitos en actualización; después las sustituye por la evaluación completa. El análisis reutiliza patrones y texto normalizado, y se cancela al cambiar los filtros. Si faltan recomendaciones, consulta después de mostrar la pantalla. Las fuentes se consultan en paralelo, con un presupuesto de **20 segundos por fuente** y **7 segundos por petición HTTP**. La red y el procesamiento pueden añadir tiempo; se conservan los resultados parciales. Cambiar un filtro detiene la búsqueda anterior.
+Las consultas de nuevas ofertas se realizan después de mostrar la pantalla. Las fuentes se consultan en paralelo, con un presupuesto de **20 segundos por fuente** y **7 segundos por petición HTTP**. La red y el procesamiento pueden añadir tiempo; se conservan los resultados parciales. Estos límites de consulta no son una promesa del tiempo de arranque ni de disponibilidad de anuncios.
 
 Las tarjetas resumen empresa, cargo, ubicación, sueldo y cierre. **Requisitos** despliega la evaluación y descripción. En Seguimiento puedes revisar fechas en las fuentes y conservar los datos anteriores si una consulta falla. Marcar un requisito como preparado no acredita que lo cumplas.
 
@@ -109,7 +119,15 @@ Las consultas reales son optativas y requieren Internet:
 ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=pe.chambamatch.LiveSourcesTest -Pandroid.testInstrumentationRunnerArguments.liveSources=true
 ```
 
-**Validación de avisos en 2.12.0:** compilación y lint aprobados; **59 pruebas unitarias y 2 instrumentadas de avisos aprobadas**. Cubren recomendaciones, fuentes simuladas, comparación por ubicación, no repetición, ofertas vencidas, programación y cancelación del trabajo periódico y conservación de datos entre instancias. No constituyen una validación de cobertura actual de los portales ni de entregas instantáneas en todos los dispositivos.
+**Validación de 2.13.0:** compilación y lint aprobados; **59 pruebas unitarias y 15 instrumentadas aprobadas**: 2 de arranque y navegación con 600 anuncios, y 13 de almacenamiento. Se comprobó la vista de inicio de hasta 40 tarjetas, la conservación de favoritos en las coincidencias preliminares y el guardado de perfil, anuncios y seguimiento.
+
+Para repetir las pruebas de arranque:
+
+```sh
+./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=pe.chambamatch.StartupTest
+```
+
+La comprobación de avisos de 2.12.0 también validó su programación y cancelación, la no repetición y el acceso compartido al almacenamiento. Las pruebas con fuentes simuladas y emulador no acreditan cobertura actual de los portales ni tiempos idénticos en todos los celulares.
 
 La APK generada está en `app/build/outputs/apk/debug/app-debug.apk`; la publicada en [apk/ChambaMatch-2.13.0.apk](apk/ChambaMatch-2.13.0.apk). Conserva el identificador `pe.chambamatch` para actualizar las versiones anteriores.
 
@@ -118,12 +136,3 @@ La APK generada está en `app/build/outputs/apk/debug/app-debug.apk`; la publica
 Código bajo [Apache License 2.0](LICENSE). El catálogo derivado de [Countries States Cities Database](https://github.com/dr5hn/countries-states-cities-database) incluye 250 países y territorios y 5.317 nombres de regiones bajo **ODbL 1.0**, con [licencia](app/src/main/assets/world-regions-LICENSE.txt) y [atribución](app/src/main/assets/world-regions-NOTICE.txt) incluidas.
 
 Consulta el [historial de versiones](docs/HISTORIAL.md). La versión web anterior está en [peru-job-finder](https://github.com/HEYLER1/peru-job-finder).
-
-
-## Corrección de arranque en 2.13.0
-
-La pantalla y la navegación se muestran antes de recalcular el catálogo. Una vista privada de recomendaciones ya evaluadas acelera las aperturas siguientes; si todavía no existe, se muestran coincidencias preliminares con requisitos pendientes de análisis. Los anuncios completos se conservan. El recálculo no mantiene bloqueado el acceso al archivo y el refresco periódico no acumula evaluaciones mientras la preparación sigue activa. Las consultas de Internet y la configuración de avisos quedan después de mostrar la pantalla.
-
-Se prueba el arranque y la navegación con 600 anuncios guardados, y que la vista de inicio contiene como máximo 40 tarjetas sin volver a evaluar todo el catálogo para mostrarlas. Las mediciones en emulador no garantizan un tiempo de arranque idéntico en cada celular.
-
-Validación de 2.13.0: compilación y lint aprobados, 59 pruebas unitarias, 2 pruebas de arranque con 600 anuncios y 13 de almacenamiento aprobadas. Se conserva el contenido completo del archivo personal y los favoritos en la vista preliminar.
