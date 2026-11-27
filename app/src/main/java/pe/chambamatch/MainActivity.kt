@@ -416,6 +416,7 @@ private val types = listOf("" to "Cualquiera", "empleo" to "Empleo", "practicas"
                 Text(salary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
             Text(listOf(contract, job.text("modalidad"), job.text("vacantes").takeIf { it.isNotBlank() }?.let { "$it vacantes" }.orEmpty()).filter { it.isNotBlank() }.joinToString(" · "), color = Color(0xFF63748B), fontSize = 12.sp)
+            if (job.text("evaluacion") == "Pendiente de análisis") Text("Actualizando requisitos…", fontSize = 12.sp, color = Color(0xFF52647C))
             if (summary.isNotBlank()) Text(summary, fontSize = 12.sp, color = Color(0xFF52647C))
             if (job.text("evaluacion") == "Sin descripción") Text("Sin descripción: requisitos pendientes", color = Color(0xFF9E6000), fontSize = 12.sp)
             if (alternative) Text("Fuera de tus filtros: ${job.strings("excluida_por").joinToString()}", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)

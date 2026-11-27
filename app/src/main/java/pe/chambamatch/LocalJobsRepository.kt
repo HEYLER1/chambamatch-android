@@ -36,21 +36,74 @@ class LocalJobsRepository(file: File, private val sources: JobSources = JobSourc
         try { stream.write(data.toString().toByteArray(Charsets.UTF_8)); storage.finishWrite(stream); cachedData = data; cachedStamp = storage.baseFile.lastModified(); cachedRevision = revision.incrementAndGet() }
         catch (e: Exception) { storage.failWrite(stream); throw e }
     }
-    private fun result(data: JSONObject, filters: JSONObject): JSONObject {
+    private fun result(data: JSONObject, filters: JSONObject, checkpoint: () -> Unit = {}): JSONObject {
         val saved = data.strings("favoritos").toSet()
-        val result = RecommendationEngine.results(data.rows("ofertas").map { it.copyJson().put("guardada", it.text("id") in saved).put("postulacion", data.optJSONObject("seguimiento")?.optJSONObject(it.text("id"))?.text("estado").orEmpty()).put("preparados", data.optJSONObject("seguimiento")?.optJSONObject(it.text("id"))?.optJSONArray("preparados") ?: JSONArray()) }, data.optJSONObject("perfil") ?: JSONObject(), filters, data.optJSONObject("feedback") ?: JSONObject())
+        val result = RecommendationEngine.results(data.rows("ofertas").map { it.copyJson().put("guardada", it.text("id") in saved).put("postulacion", data.optJSONObject("seguimiento")?.optJSONObject(it.text("id"))?.text("estado").orEmpty()).put("preparados", data.optJSONObject("seguimiento")?.optJSONObject(it.text("id"))?.optJSONArray("preparados") ?: JSONArray()) }, data.optJSONObject("perfil") ?: JSONObject(), filters, data.optJSONObject("feedback") ?: JSONObject(), checkpoint = checkpoint)
         // Descriptions remain on disk. Avoid retaining another full copy in every UI snapshot.
         (result.rows("ofertas") + result.rows("alternativas") + result.rows("seguimiento") + result.rows("recomendaciones")).forEach { it.remove("descripcion") }
         return result.put("perfil", data.optJSONObject("perfil") ?: JSONObject()).put("busquedas", data.optJSONObject("busquedas") ?: JSONObject())
     }
     suspend fun description(id: String): String = withContext(Dispatchers.IO) { mutex.withLock { read().rows("ofertas").firstOrNull { it.text("id") == id }?.text("descripcion").orEmpty() } }
-    suspend fun load(): JSONObject = withContext(Dispatchers.IO) { mutex.withLock {
-        val data = read(); withContext(cpu) { result(data, data.optJSONObject("perfil")?.optJSONObject("preferencias") ?: defaultFilters()) }
+    private fun initialOffers(data: JSONObject): JSONObject {
+        val profile = data.optJSONObject("perfil") ?: JSONObject()
+        val preferences = (profile.optJSONObject("preferencias") ?: defaultFilters()).copyJson().apply {
+            remove("cargo"); remove("ubicacion"); remove("tipo"); put("ajustar_perfil", false); put("requisitos_confirmados", false); put("vencidas", false)
+        }
+        val saved = data.strings("favoritos").toSet()
+        val feedback = data.optJSONObject("feedback") ?: JSONObject()
+        val matcher = RecommendationEngine.Matcher(profile.text("carrera") + " " + profile.text("cargos_objetivo") + " " + profile.text("habilidades"))
+        // A bounded preliminary view for the first upgrade, before an evaluated preview exists.
+        val offers = data.rows("ofertas").takeLast(200).mapNotNull { raw ->
+            val affinity = matcher.affinity(raw.text("titulo") + " " + raw.text("descripcion"))
+            if (affinity <= 0) return@mapNotNull null
+            val job = RecommendationEngine.evaluate(raw, Instant.now())
+            if (RecommendationEngine.exclusions(job, preferences).isNotEmpty()) return@mapNotNull null
+            job.remove("descripcion")
+            job.put("guardada", job.text("id") in saved).put("valoracion", feedback.text(job.text("id")))
+            job.put("evaluacion", "Pendiente de análisis").put("semejanza", affinity)
+        }.sortedByDescending { it.optDouble("semejanza") }.take(40)
+        return JSONObject().put("perfil", profile).put("recomendaciones", JSONArray(offers))
+    }
+    private val preview = AtomicFile(File(file.parentFile, file.name + ".preview"))
+    suspend fun bootstrap(): JSONObject = withContext(Dispatchers.IO) { mutex.withLock {
+        val saved = runCatching { preview.openRead().bufferedReader().use { JSONObject(it.readText()) } }.getOrNull()
+        if (saved?.optLong("stamp") == storage.baseFile.lastModified() && saved.optLong("size") == storage.baseFile.length()) {
+            saved.getJSONObject("result").apply {
+                for (key in listOf("recomendaciones", "ofertas", "alternativas")) put(key, JSONArray(rows(key).map { RecommendationEngine.evaluate(it, Instant.now()) }.filter { it.text("estado") !in listOf("vencida", "cerrada") }))
+            }
+        } else initialOffers(read())
     } }
-    suspend fun filter(filters: JSONObject): JSONObject = withContext(Dispatchers.IO) { mutex.withLock { val data = read(); withContext(cpu) { result(data, filters) } } }
-    private suspend fun update(filters: JSONObject, mutation: (JSONObject) -> Unit): JSONObject = withContext(Dispatchers.IO) { mutex.withLock {
-        val data = read().copyJson(); mutation(data); write(data); withContext(cpu) { result(data, filters) }
-    } }
+    private suspend fun compute(data: JSONObject, filters: JSONObject, stamp: Long): JSONObject {
+        val computed = withContext(cpu) { val context = currentCoroutineContext(); result(data, filters) { context.ensureActive() } }
+        withContext(Dispatchers.IO) { mutex.withLock {
+            val preferences = data.optJSONObject("perfil")?.optJSONObject("preferencias") ?: defaultFilters()
+            val keys = preferences.keys().asSequence().toSet() + filters.keys().asSequence().toSet()
+            val sameFilters = keys.all { it == "region_seleccionada" || preferences.opt(it)?.toString() == filters.opt(it)?.toString() }
+            if (stamp == revision.get() && sameFilters) runCatching {
+                val compact = JSONObject()
+                computed.keys().forEach { key -> compact.put(key, computed.opt(key)) }
+                for (key in listOf("recomendaciones", "ofertas", "alternativas", "seguimiento")) compact.put(key, JSONArray(compact.rows(key).take(40)))
+                val bytes = JSONObject().put("stamp", storage.baseFile.lastModified()).put("size", storage.baseFile.length()).put("result", compact).toString().toByteArray()
+                val stream = preview.startWrite()
+                try { stream.write(bytes); preview.finishWrite(stream) } catch (e: Exception) { preview.failWrite(stream) }
+            }
+        } }
+        return computed
+    }
+    suspend fun load(): JSONObject {
+        val (data, stamp) = withContext(Dispatchers.IO) { mutex.withLock { read().copyJson() to revision.get() } }
+        return compute(data, data.optJSONObject("perfil")?.optJSONObject("preferencias") ?: defaultFilters(), stamp)
+    }
+    suspend fun filter(filters: JSONObject): JSONObject {
+        val (data, stamp) = withContext(Dispatchers.IO) { mutex.withLock { read().copyJson() to revision.get() } }
+        return compute(data, filters, stamp)
+    }
+    private suspend fun update(filters: JSONObject, mutation: (JSONObject) -> Unit): JSONObject {
+        val (data, stamp) = withContext(Dispatchers.IO) { mutex.withLock {
+            val snapshot = read().copyJson(); mutation(snapshot); write(snapshot); snapshot to revision.get()
+        } }
+        return compute(data, filters, stamp)
+    }
     suspend fun saveProfile(profile: JSONObject, filters: JSONObject): JSONObject {
         for (field in listOf("meses_experiencia", "ciclo")) if (profile.text(field).isNotBlank()) {
             val value = profile.number(field)
@@ -172,12 +225,15 @@ class LocalJobsRepository(file: File, private val sources: JobSources = JobSourc
         return filter(filters).put("revision_agenda", JSONArray(notes)).put("revisadas_agenda", jobs.size)
     }
     suspend fun export(): String = withContext(Dispatchers.IO) { mutex.withLock { read().toString(2) } }
-    suspend fun restore(json: String): JSONObject = withContext(Dispatchers.IO) { mutex.withLock {
+    suspend fun restore(json: String): JSONObject {
+        val (data, stamp) = withContext(Dispatchers.IO) { mutex.withLock {
         require(json.toByteArray().size <= 8_000_000) { "La copia supera 8 MB." }
         val data = JSONObject(json)
         require(data.optJSONObject("perfil") != null && data.optJSONArray("ofertas") != null) { "El archivo no es una copia de ChambaMatch." }
         require(data.rows("ofertas").size == data.optJSONArray("ofertas")!!.length() && data.rows("ofertas").all { it.text("id").isNotBlank() && it.text("titulo").isNotBlank() }) { "La copia tiene anuncios inválidos." }
         if (data.optJSONObject("feedback") == null) data.put("feedback", JSONObject())
-        data.put("ofertas", JSONArray(data.rows("ofertas").distinctBy { it.text("id") })); write(data); withContext(cpu) { result(data, data.optJSONObject("perfil")?.optJSONObject("preferencias") ?: defaultFilters()) }
-    } }
+        data.put("ofertas", JSONArray(data.rows("ofertas").distinctBy { it.text("id") })); write(data); data to revision.get()
+        } }
+        return compute(data, data.optJSONObject("perfil")?.optJSONObject("preferencias") ?: defaultFilters(), stamp)
+    }
 }

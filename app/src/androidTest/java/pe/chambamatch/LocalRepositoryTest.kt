@@ -13,6 +13,16 @@ import java.io.File
 @RunWith(AndroidJUnit4::class)
 class LocalRepositoryTest {
     private fun file() = File.createTempFile("chambamatch-test-", ".json", InstrumentationRegistry.getInstrumentation().targetContext.cacheDir).apply { delete() }
+    @Test fun firstOpenPreviewPreservesBookmarksAndDoesNotClaimRequirementsWereChecked() = runBlocking {
+        val data = file()
+        try {
+            data.writeText(JSONObject().put("perfil", JSONObject().put("carrera", "Sistemas")).put("favoritos", org.json.JSONArray(listOf("preview-one"))).put("ofertas", org.json.JSONArray(listOf(JSONObject().put("id", "preview-one").put("fuente", "manual").put("titulo", "Desarrollador de sistemas").put("descripcion", "Python obligatorio.")))).toString())
+            val offer = LocalJobsRepository(data).bootstrap().rows("recomendaciones").single()
+            assertTrue(offer.optBoolean("guardada"))
+            assertEquals("Pendiente de análisis", offer.text("evaluacion"))
+            assertTrue(offer.rows("requisitos").isEmpty())
+        } finally { data.delete() }
+    }
     @Test fun threeSourcesStartWithoutWaitingForAnotherSourceToFinish() = runBlocking {
         val data = file()
         val started = java.util.concurrent.atomic.AtomicInteger()

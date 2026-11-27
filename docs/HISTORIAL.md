@@ -51,3 +51,7 @@ Las recomendaciones y sus consultas abarcan otras regiones del país elegido y o
 ## 2.12.0
 
 Avisos opcionales de nuevas ofertas con mayor coincidencia en la ubicación guardada, revisión periódica con JobScheduler, permiso de notificaciones, deduplicación y sincronización del almacenamiento entre la app y el servicio. La referencia se ajusta cuando vencen las ofertas o cambia el perfil o la ubicación.
+
+## 2.13.0
+
+Inicio con una vista evaluada de hasta 40 recomendaciones, o coincidencias preliminares mientras se prepara la primera caché. Análisis fuera del bloqueo de almacenamiento, patrones de extracción reutilizados y normalización del texto por cláusula en lugar de por habilidad. Se evita evaluar dos veces el mismo perfil y acumular refrescos periódicos. Los recálculos admiten cancelación y no sobrescriben cambios posteriores de filtros. El catálogo de ubicaciones se carga independientemente de esas cancelaciones.

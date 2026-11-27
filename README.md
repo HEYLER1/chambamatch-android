@@ -2,9 +2,9 @@
 
 App autónoma en **Kotlin y Jetpack Compose** para encontrar trabajos afines, comparar sus requisitos y organizar tus postulaciones. Funciona en **Android 8 o posterior**, sin servidor ni computadora, con el perfil guardado en tu celular.
 
-**Versión 2.12.0 · Android job finder · job matching · employment tracker**
+**Versión 2.13.0 · Android job finder · job matching · employment tracker**
 
-**[Descargar APK 2.12.0](https://github.com/HEYLER1/chambamatch-android/raw/refs/heads/main/apk/ChambaMatch-2.12.0.apk)** · [Guía de uso](docs/GUIA.md) · [Investigación](REFERENCIAS.md) · [Historial](docs/HISTORIAL.md)
+**[Descargar APK 2.13.0](https://github.com/HEYLER1/chambamatch-android/raw/refs/heads/main/apk/ChambaMatch-2.13.0.apk)** · [Guía de uso](docs/GUIA.md) · [Investigación](REFERENCIAS.md) · [Historial](docs/HISTORIAL.md)
 
 ## Instalar y empezar
 
@@ -60,7 +60,7 @@ La revisión se programa **aproximadamente cada hora**, con Internet y batería 
 | Seguimiento | Ofertas guardadas o marcadas Me interesa, cierres, requisitos preparados y estados Pendiente, Preparando, Postulada o Descartada. |
 | Perfil | Datos básicos, opciones adicionales, avisos, importación de ofertas y copias de seguridad. |
 
-El arranque muestra los datos locales sin esperar una búsqueda de Internet. Si faltan recomendaciones, consulta después de mostrar la pantalla. Las fuentes se consultan en paralelo, con un presupuesto de **20 segundos por fuente** y **7 segundos por petición HTTP**. La red y el procesamiento pueden añadir tiempo; se conservan los resultados parciales. Cambiar un filtro detiene la búsqueda anterior.
+El arranque muestra una vista local de hasta 40 recomendaciones sin esperar el análisis completo ni una búsqueda de Internet. En la primera actualización sin caché muestra coincidencias preliminares de hasta 200 anuncios guardados, marcadas como requisitos en actualización; después las sustituye por la evaluación completa. El análisis reutiliza patrones y texto normalizado, y se cancela al cambiar los filtros. Si faltan recomendaciones, consulta después de mostrar la pantalla. Las fuentes se consultan en paralelo, con un presupuesto de **20 segundos por fuente** y **7 segundos por petición HTTP**. La red y el procesamiento pueden añadir tiempo; se conservan los resultados parciales. Cambiar un filtro detiene la búsqueda anterior.
 
 Las tarjetas resumen empresa, cargo, ubicación, sueldo y cierre. **Requisitos** despliega la evaluación y descripción. En Seguimiento puedes revisar fechas en las fuentes y conservar los datos anteriores si una consulta falla. Marcar un requisito como preparado no acredita que lo cumplas.
 
@@ -109,12 +109,21 @@ Las consultas reales son optativas y requieren Internet:
 ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=pe.chambamatch.LiveSourcesTest -Pandroid.testInstrumentationRunnerArguments.liveSources=true
 ```
 
-**Validación de 2.12.0:** compilación y lint aprobados; **59 pruebas unitarias y 2 instrumentadas de avisos aprobadas**. Cubren recomendaciones, fuentes simuladas, comparación por ubicación, no repetición, ofertas vencidas, programación y cancelación del trabajo periódico y conservación de datos entre instancias. No constituyen una validación de cobertura actual de los portales ni de entregas instantáneas en todos los dispositivos.
+**Validación de avisos en 2.12.0:** compilación y lint aprobados; **59 pruebas unitarias y 2 instrumentadas de avisos aprobadas**. Cubren recomendaciones, fuentes simuladas, comparación por ubicación, no repetición, ofertas vencidas, programación y cancelación del trabajo periódico y conservación de datos entre instancias. No constituyen una validación de cobertura actual de los portales ni de entregas instantáneas en todos los dispositivos.
 
-La APK generada está en `app/build/outputs/apk/debug/app-debug.apk`; la publicada en [apk/ChambaMatch-2.12.0.apk](apk/ChambaMatch-2.12.0.apk). Conserva el identificador `pe.chambamatch` para actualizar las versiones anteriores.
+La APK generada está en `app/build/outputs/apk/debug/app-debug.apk`; la publicada en [apk/ChambaMatch-2.13.0.apk](apk/ChambaMatch-2.13.0.apk). Conserva el identificador `pe.chambamatch` para actualizar las versiones anteriores.
 
 ## Licencias y versiones anteriores
 
 Código bajo [Apache License 2.0](LICENSE). El catálogo derivado de [Countries States Cities Database](https://github.com/dr5hn/countries-states-cities-database) incluye 250 países y territorios y 5.317 nombres de regiones bajo **ODbL 1.0**, con [licencia](app/src/main/assets/world-regions-LICENSE.txt) y [atribución](app/src/main/assets/world-regions-NOTICE.txt) incluidas.
 
 Consulta el [historial de versiones](docs/HISTORIAL.md). La versión web anterior está en [peru-job-finder](https://github.com/HEYLER1/peru-job-finder).
+
+
+## Corrección de arranque en 2.13.0
+
+La pantalla y la navegación se muestran antes de recalcular el catálogo. Una vista privada de recomendaciones ya evaluadas acelera las aperturas siguientes; si todavía no existe, se muestran coincidencias preliminares con requisitos pendientes de análisis. Los anuncios completos se conservan. El recálculo no mantiene bloqueado el acceso al archivo y el refresco periódico no acumula evaluaciones mientras la preparación sigue activa. Las consultas de Internet y la configuración de avisos quedan después de mostrar la pantalla.
+
+Se prueba el arranque y la navegación con 600 anuncios guardados, y que la vista de inicio contiene como máximo 40 tarjetas sin volver a evaluar todo el catálogo para mostrarlas. Las mediciones en emulador no garantizan un tiempo de arranque idéntico en cada celular.
+
+Validación de 2.13.0: compilación y lint aprobados, 59 pruebas unitarias, 2 pruebas de arranque con 600 anuncios y 13 de almacenamiento aprobadas. Se conserva el contenido completo del archivo personal y los favoritos en la vista preliminar.

@@ -53,17 +53,18 @@ object RecommendationEngine {
     }
     private val aliases = mapOf("excel" to listOf("excel", "hojas de calculo"), "power bi" to listOf("power bi", "powerbi"), "javascript" to listOf("javascript", "js"), "atencion al cliente" to listOf("atencion al cliente", "servicio al cliente"))
     private val districts = listOf("san isidro", "miraflores", "surquillo", "surco", "la molina", "lurin", "san borja", "santa anita", "ate", "barranco", "chorrillos", "lima metropolitan")
-    private val marks = Regex("\\p{M}+")
-    private val punctuation = Regex("[^a-z0-9]+")
-    private val engineering = Regex("\\bingenier(?:o|a|os|as|ia)\\b")
-    private val education = Regex("(?:formaci[oó]n\\s+acad[eé]mica|carreras?\\s+(?:de\\s+)?|estudiantes?\\s+(?:universitarios?\\s+)?de)\\s*:?\\s*([^\\n.]{1,250})", RegexOption.IGNORE_CASE)
+    private val marks = cachedRegex("\\p{M}+")
+    private val punctuation = cachedRegex("[^a-z0-9]+")
+    private val engineering = cachedRegex("\\bingenier(?:o|a|os|as|ia)\\b")
+    private val education = cachedRegex("(?:formaci[oó]n\\s+acad[eé]mica|carreras?\\s+(?:de\\s+)?|estudiantes?\\s+(?:universitarios?\\s+)?de)\\s*:?\\s*([^\\n.]{1,250})", RegexOption.IGNORE_CASE)
     fun canon(value: String): String = Normalizer.normalize(value.lowercase(Locale.ROOT), Normalizer.Form.NFKD)
         .replace(marks, "").replace(punctuation, " ").trim().replace(engineering, "ingenieria")
     private fun normalizedTokens(value: String) = value.split(' ').filter { it.length > 2 && it !in stop }.toSet()
     fun tokens(value: String): Set<String> = normalizedTokens(canon(value))
     private fun hasNormalized(text: String, term: String) = term.isNotBlank() && " $term " in " $text "
+    internal fun containsNormalized(text: String, term: String): Boolean = hasNormalized(text, term)
     fun contains(text: String, term: String): Boolean {
-        if ('+' in term || '#' in term) return Regex("(?<!\\w)${Regex.escape(term.lowercase(Locale.ROOT))}(?!\\w)").containsMatchIn(text.lowercase(Locale.ROOT))
+        if ('+' in term || '#' in term) return cachedRegex("(?<!\\w)${Regex.escape(term.lowercase(Locale.ROOT))}(?!\\w)").containsMatchIn(text.lowercase(Locale.ROOT))
         return hasNormalized(canon(text), canon(term))
     }
     // Compute query features once, then normalize each candidate only once.
@@ -88,12 +89,12 @@ object RecommendationEngine {
     fun relevance(query: String, job: JSONObject): Double = Matcher(query).relevance(job)
     fun classify(job: JSONObject): String {
         val title = canon(job.text("titulo")); val desc = canon(job.text("descripcion"))
-        if (Regex("pre\\s*profesional").containsMatchIn(title)) return "preprofesional"
-        if (Regex("practicante\\s+profesional|practicas\\s+profesionales").containsMatchIn(title)) return "profesional"
-        if (Regex("practic|\\bintern\\b|\\binternship\\b").containsMatchIn(title) || job.text("job_type") == "internship" || job.text("fuente") == "practicas") {
-            val student = Regex("\\bestudiantes?\\b").containsMatchIn(desc); val graduate = Regex("\\begresad[oa]s?\\b").containsMatchIn(desc)
-            if (Regex("pre\\s*profesional").containsMatchIn(desc) || student && !graduate) return "preprofesional"
-            if (Regex("practicas?\\s+profesionales").containsMatchIn(desc) || graduate && !student) return "profesional"
+        if (cachedRegex("pre\\s*profesional").containsMatchIn(title)) return "preprofesional"
+        if (cachedRegex("practicante\\s+profesional|practicas\\s+profesionales").containsMatchIn(title)) return "profesional"
+        if (cachedRegex("practic|\\bintern\\b|\\binternship\\b").containsMatchIn(title) || job.text("job_type") == "internship" || job.text("fuente") == "practicas") {
+            val student = cachedRegex("\\bestudiantes?\\b").containsMatchIn(desc); val graduate = cachedRegex("\\begresad[oa]s?\\b").containsMatchIn(desc)
+            if (cachedRegex("pre\\s*profesional").containsMatchIn(desc) || student && !graduate) return "preprofesional"
+            if (cachedRegex("practicas?\\s+profesionales").containsMatchIn(desc) || graduate && !student) return "profesional"
             return "practicas"
         }
         return job.text("tipo").takeIf { it in listOf("preprofesional", "profesional", "practicas") } ?: "empleo"
@@ -101,8 +102,8 @@ object RecommendationEngine {
     fun normalize(raw: JSONObject): JSONObject = raw.copyJson().apply {
         if (text("fuente") in listOf("practicas", "convocatorias")) {
             var desc = text("descripcion")
-            Regex("\\b(?:Requisitos|RESUMEN DE LA CONVOCATORIA)\\b", RegexOption.IGNORE_CASE).find(desc)?.let { desc = desc.substring(it.range.first) }
-            Regex("Recomendaciones para postular|Te sugerimos|Te recomendamos|Únete a nuestros grupos", RegexOption.IGNORE_CASE).find(desc)?.let { desc = desc.substring(0, it.range.first) }
+            cachedRegex("\\b(?:Requisitos|RESUMEN DE LA CONVOCATORIA)\\b", RegexOption.IGNORE_CASE).find(desc)?.let { desc = desc.substring(it.range.first) }
+            cachedRegex("Recomendaciones para postular|Te sugerimos|Te recomendamos|Únete a nuestros grupos", RegexOption.IGNORE_CASE).find(desc)?.let { desc = desc.substring(0, it.range.first) }
             put("descripcion", desc)
         }
         put("tipo", classify(this))
@@ -131,14 +132,14 @@ object RecommendationEngine {
     fun experienceMonths(text: String, requirement: Boolean = false): Double? {
         var plain = Normalizer.normalize(text.lowercase(Locale.ROOT), Normalizer.Form.NFKD).replace(marks, "")
         val words = mapOf("un" to "1", "uno" to "1", "una" to "1", "dos" to "2", "tres" to "3", "cuatro" to "4", "cinco" to "5", "seis" to "6", "siete" to "7", "ocho" to "8", "nueve" to "9", "diez" to "10", "doce" to "12")
-        words.forEach { (word, number) -> plain = plain.replace(Regex("\\b$word\\b"), number) }
-        if (Regex("sin experiencia|no (?:tengo|cuento con) experiencia|no (?:se )?requiere experiencia|no experience required").containsMatchIn(plain)) return 0.0
+        words.forEach { (word, number) -> plain = plain.replace(cachedRegex("\\b$word\\b"), number) }
+        if (cachedRegex("sin experiencia|no (?:tengo|cuento con) experiencia|no (?:se )?requiere experiencia|no experience required").containsMatchIn(plain)) return 0.0
         val number = "(\\d+(?:[.,]\\d+)?)\\s*(?:\\(\\d+\\)\\s*)?(anos?|mes(?:es)?|years?|months?)"
-        val forward = Regex("(?:experiencia|experience)\\s*(?:general\\s*)?(?:(?:minima|minimum|de|of|:|al menos|at least)\\s*)*$number")
-        val reverse = Regex("$number\\s*(?:(?:de|of)\\s+)?(?:experiencia|experience)")
-        val matches = (forward.findAll(plain) + reverse.findAll(plain)).filter { match -> !Regex("^\\s+(?:en|in)\\s+|^\\s+(?:especifica|specific)\\b").containsMatchIn(plain.substring(match.range.last + 1)) }.toList()
+        val forward = cachedRegex("(?:experiencia|experience)\\s*(?:general\\s*)?(?:(?:minima|minimum|de|of|:|al menos|at least)\\s*)*$number")
+        val reverse = cachedRegex("$number\\s*(?:(?:de|of)\\s+)?(?:experiencia|experience)")
+        val matches = (forward.findAll(plain) + reverse.findAll(plain)).filter { match -> !cachedRegex("^\\s+(?:en|in)\\s+|^\\s+(?:especifica|specific)\\b").containsMatchIn(plain.substring(match.range.last + 1)) }.toList()
         val durations = matches.map { it.groupValues[1].replace(',', '.').toDouble() * if (it.groupValues[2].startsWith("ano") || it.groupValues[2].startsWith("year")) 12 else 1 }.distinct()
-        if (requirement && Regex("experiencia especifica|specific experience").containsMatchIn(plain) && matches.isEmpty()) return null
+        if (requirement && cachedRegex("experiencia especifica|specific experience").containsMatchIn(plain) && matches.isEmpty()) return null
         return durations.singleOrNull()?.takeIf { it in 0.0..1200.0 }
     }
     fun requirements(job: JSONObject, profile: JSONObject): List<JSONObject> {
@@ -147,7 +148,7 @@ object RecommendationEngine {
         val situation = canon(profile.text("situacion")); val desc = job.text("descripcion"); val n = canon(desc)
         if (job.text("tipo") == "preprofesional") add("Situación académica", if (situation.isEmpty()) "por confirmar" else if (situation == "estudiante") "compatible" else "brecha", "Prácticas preprofesionales; revisa si las bases admiten tu condición.")
         if (job.text("tipo") == "profesional") add("Situación académica", if (situation.isEmpty()) "por confirmar" else if (situation == "estudiante") "brecha" else "compatible", "Prácticas profesionales; revisa condición y plazo desde el egreso.")
-        val plain = Normalizer.normalize(desc.lowercase(Locale.ROOT), Normalizer.Form.NFKD).replace(Regex("\\p{M}+"), "")
+        val plain = Normalizer.normalize(desc.lowercase(Locale.ROOT), Normalizer.Form.NFKD).replace(cachedRegex("\\p{M}+"), "")
         val general = experienceMonths(plain, requirement = true)
         val actual = profile.number("meses_experiencia") ?: experienceMonths(profile.text("experiencia"), requirement = false)
         if (general != null) {
@@ -156,11 +157,11 @@ object RecommendationEngine {
         } else if ("experiencia" in n || "experience" in n) {
             add("Experiencia", "por confirmar", "El anuncio menciona experiencia específica o una duración no reconocida. Tus meses totales no prueban experiencia en esa función.")
         }
-        Regex("(?:a\\s+partir\\s+del?\\s+|desde\\s+el\\s+|minimo\\s+)(\\d{1,2})(?:vo|to|mo|do|ro)?\\s+ciclo").find(n)?.let { m ->
+        cachedRegex("(?:a\\s+partir\\s+del?\\s+|desde\\s+el\\s+|minimo\\s+)(\\d{1,2})(?:vo|to|mo|do|ro)?\\s+ciclo").find(n)?.let { m ->
             val actual = profile.number("ciclo")
             add("Ciclo académico", if (actual == null) "por confirmar" else if (actual >= m.groupValues[1].toDouble()) "compatible" else "brecha", "Se menciona un mínimo de ciclo ${m.groupValues[1]}.")
         }
-        Regex("(?:formaci[oó]n\\s+acad[eé]mica|carreras?\\s+(?:de\\s+)?|estudiantes?\\s+de)\\s*:?\\s*([^\\n]{1,400})", RegexOption.IGNORE_CASE).find(desc)?.let { m ->
+        cachedRegex("(?:formaci[oó]n\\s+acad[eé]mica|carreras?\\s+(?:de\\s+)?|estudiantes?\\s+de)\\s*:?\\s*([^\\n]{1,400})", RegexOption.IGNORE_CASE).find(desc)?.let { m ->
             if (profile.text("carrera").isNotBlank()) add("Carrera", if (affinity(profile.text("carrera"), m.groupValues[1]) >= 0.8) "compatible" else "por confirmar", "Formación publicada: ${m.groupValues[1].take(250)}")
         }
         val extra = RequirementAnalyzer.extra(job, profile).filterNot { it.text("nombre").startsWith("Otro requisito:") && (general != null && (it.text("evidencia").contains("experiencia", true) || it.text("evidencia").contains("experience", true)) || it.text("evidencia").contains("ciclo", true) && checks.any { c -> c.text("nombre") == "Ciclo académico" }) }
@@ -175,14 +176,14 @@ object RecommendationEngine {
         return counts.mapValues { it.value / norm }
     }
     data class Model(val weights: Map<String, Double>, val count: Int)
-    fun train(jobs: List<JSONObject>, feedback: JSONObject): Model {
+    fun train(jobs: List<JSONObject>, feedback: JSONObject, checkpoint: () -> Unit = {}): Model {
         val byId = jobs.associateBy { it.text("id") }
         val samples = feedback.keys().asSequence().sorted().mapNotNull { id ->
             val value = feedback.text(id)
             if (byId[id] == null || value !in listOf("interesa", "no_interesa")) null else vector(normalize(byId.getValue(id))) to if (value == "interesa") 1.0 else 0.0
         }.toList()
         val weights = mutableMapOf<String, Double>()
-        repeat(25) { samples.forEach { (x, y) ->
+        repeat(25) { checkpoint(); samples.forEach { (x, y) ->
             val z = x.entries.sumOf { (k, v) -> (weights[k] ?: 0.0) * v }.coerceIn(-20.0, 20.0)
             val error = y - 1 / (1 + exp(-z))
             x.forEach { (k, v) -> weights[k] = (weights[k] ?: 0.0) * 0.998 + 0.25 * error * v }
@@ -191,7 +192,9 @@ object RecommendationEngine {
     }
     fun recommend(job: JSONObject, profile: JSONObject, model: Model): JSONObject = job.copyJson().apply {
         val skills = profile.text("habilidades").split(',').map(String::trim).filter(String::isNotEmpty)
-        val matched = skills.filter { skill -> (aliases[canon(skill)] ?: listOf(skill)).any { contains(text("descripcion") + " " + text("titulo"), it) } }
+        val fullText = text("descripcion") + " " + text("titulo")
+        val normalizedText = canon(fullText)
+        val matched = skills.filter { skill -> (aliases[canon(skill)] ?: listOf(skill)).any { term -> if ('+' in term || '#' in term) contains(fullText, term) else hasNormalized(normalizedText, canon(term)) } }
         val reasons = mutableListOf<String>(); var base = 0.0; var knownBase = false
         val checks = requirements(this, profile)
         val requiredSkills = checks.filter { it.text("nombre").startsWith("Habilidad:") && it.optBoolean("obligatorio", true) }
@@ -200,7 +203,7 @@ object RecommendationEngine {
         if (query.isNotBlank()) { val related = relevance(query, this); base += related * 0.3; knownBase = true; if (related > 0) reasons.add("Afinidad con tus cargos, carrera o experiencia declarados.") }
         val known = checks.filter { it.text("estado") != "por confirmar" && it.optBoolean("obligatorio", true) }
         if (known.isNotEmpty()) { base += known.count { it.text("estado") == "compatible" }.toDouble() / known.size * 0.25; knownBase = true }
-        val signal = vector(this).entries.sumOf { (k, v) -> (model.weights[k] ?: 0.0) * v }
+        val signal = if (model.weights.isEmpty()) 0.0 else vector(this).entries.sumOf { (k, v) -> (model.weights[k] ?: 0.0) * v }
         val adjust = 15 * tanh(signal) * min(model.count / 5.0, 1.0)
         if (abs(adjust) > 0.5) reasons.add("Tus valoraciones guardadas en el celular ajustan su posición.")
         var score: Int? = if (knownBase || model.count > 0) ((if (knownBase) base * 100 else 50.0) + adjust).coerceIn(0.0, 100.0).roundToInt() else null
@@ -249,17 +252,20 @@ object RecommendationEngine {
         if (prefs.text("cargo").isNotBlank() && relevance(prefs.text("cargo"), job) < 0.3) reasons.add("cargo")
         return reasons
     }
-    fun results(jobs: List<JSONObject>, profile: JSONObject, prefs: JSONObject, feedback: JSONObject, now: Instant = Instant.now()): JSONObject {
-        val model = train(jobs, feedback); val visible = mutableListOf<JSONObject>(); val excluded = mutableListOf<JSONObject>()
+    fun results(jobs: List<JSONObject>, profile: JSONObject, prefs: JSONObject, feedback: JSONObject, now: Instant = Instant.now(), checkpoint: () -> Unit = {}): JSONObject {
+        val model = train(jobs, feedback, checkpoint); val visible = mutableListOf<JSONObject>(); val excluded = mutableListOf<JSONObject>()
         val counts = mutableMapOf<String, Int>(); val sources = JSONObject(); val tracking = mutableListOf<JSONObject>(); val recommendations = mutableListOf<JSONObject>()
         val effective = profile.copyJson().apply { if (text("cargos_objetivo").isBlank()) put("cargos_objetivo", prefs.text("cargo")) }
         val homePrefs = prefs.copyJson().apply { remove("cargo"); remove("tipo"); remove("ubicacion"); put("region_seleccionada", false); put("ajustar_perfil", false); put("requisitos_confirmados", false); put("vencidas", false) }
         val goals = listOf("carrera", "cargos_objetivo").joinToString(" ") { profile.text(it) }
         val goalMatcher = Matcher(goals)
         val profileSkills = profile.text("habilidades").split(',').count { it.isNotBlank() }
+        val sameProfile = profile.text("cargos_objetivo").isNotBlank() || prefs.text("cargo").isBlank()
         for (raw in jobs.distinctBy { it.text("id") }) {
-            val job = recommend(evaluate(normalize(raw), now), effective, model).put("valoracion", feedback.text(raw.text("id")))
-            val home = recommend(evaluate(normalize(raw), now), profile, model).put("valoracion", feedback.text(raw.text("id")))
+            checkpoint()
+            val evaluated = evaluate(normalize(raw), now)
+            val job = recommend(evaluated, effective, model).put("valoracion", feedback.text(raw.text("id")))
+            val home = if (sameProfile) job else recommend(evaluated, profile, model).put("valoracion", feedback.text(raw.text("id")))
             val goalMatch = goalMatcher.relevance(home)
             val skillMatch = if (profileSkills == 0) 0.0 else home.strings("coincidencias").size.toDouble() / profileSkills
             val similarity = (if (goals.isBlank()) skillMatch else goalMatch * .7 + skillMatch * .3) + (home.number("aprendizaje") ?: 0.0) / 1000

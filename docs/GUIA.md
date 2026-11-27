@@ -4,7 +4,7 @@ La app funciona en Android 8 o posterior **sin computadora, sin servidor y sin P
 
 ## Instalar y usar
 
-Compila o instala el APK de prueba (`apk/ChambaMatch-2.12.0.apk`, o `app/build/outputs/apk/debug/app-debug.apk` después de compilar) y abre **ChambaMatch Perú**. No hay pantalla de conexión ni claves de servidor.
+Compila o instala el APK de prueba (`apk/ChambaMatch-2.13.0.apk`, o `app/build/outputs/apk/debug/app-debug.apk` después de compilar) y abre **ChambaMatch Perú**. No hay pantalla de conexión ni claves de servidor.
 
 Instala la actualización sobre la app existente, sin desinstalar, para conservar tus datos.
 
@@ -139,3 +139,8 @@ Inicio muestra oportunidades con al menos una coincidencia de perfil: carrera o 
 En Perfil activa Avisarme de mejores ofertas en mi ubicación y permite las notificaciones de Android. Toma como referencia la región que hayas guardado, sin acceder al GPS. La primera revisión establece una referencia; después avisa de ofertas nuevas que mejoren la coincidencia anterior. Si no elegiste región, abarca el país seleccionado. Al tocar el aviso se abre el anuncio original.
 
 Revisa con Internet aproximadamente cada hora, sujeto a batería, restricciones de Android y disponibilidad de las fuentes. No promete avisos inmediatos. También comprueba mejoras durante las búsquedas que hagas en la app. Para parar los avisos, desactiva el selector en Perfil.
+
+
+## Inicio rápido (2.13)
+
+Al abrir, aparece primero una vista local de las recomendaciones. En la primera apertura de esta actualización, las coincidencias preliminares pueden indicar Actualizando requisitos mientras termina el análisis completo. Puedes navegar por la app durante ese proceso. Las siguientes aperturas utilizan la vista evaluada guardada; no hace falta borrar tus datos ni reinstalar desde cero.
