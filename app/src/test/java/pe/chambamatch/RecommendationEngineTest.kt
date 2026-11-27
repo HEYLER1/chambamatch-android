@@ -11,6 +11,29 @@ class RecommendationEngineTest {
     private fun job(id: String = "a", title: String = "Practicante de sistemas", desc: String = "Estudiante de Ingeniería de Sistemas. Python y SQL.") = JSONObject()
         .put("id", id).put("fuente", "linkedin").put("titulo", title).put("descripcion", desc).put("tipo", "empleo").put("ubicacion", "San Isidro, Peru").put("publicado", JSONObject.NULL).put("cierre", JSONObject.NULL)
     private fun results(jobs: List<JSONObject> = listOf(job()), profile: JSONObject = JSONObject(), prefs: JSONObject = defaultFilters(), feedback: JSONObject = JSONObject()) = RecommendationEngine.results(jobs, profile, prefs, feedback, now)
+    @Test fun studentWithNoExperienceStillSeesRelatedFiveYearOfferFromAnotherRegion() {
+        val profile = JSONObject().put("carrera", "Ingeniería de software y sistemas").put("situacion", "Estudiante").put("meses_experiencia", 0)
+        val candidate = job("flex", "Asistente", "Requisitos: Estudiante de Computación e Informática. Experiencia general de 5 años.").put("ubicacion", "Arequipa, Peru")
+        val result = results(listOf(candidate), profile, defaultFilters().put("ubicacion", "Lima"))
+        val recommended = result.rows("recomendaciones").single()
+        assertTrue(recommended.rows("requisitos").any { it.text("estado") == "compatible" })
+        assertTrue(recommended.rows("requisitos").any { it.text("nombre") == "Experiencia general" && it.text("estado") == "brecha" })
+        assertTrue(result.rows("ofertas").isEmpty()) // Search still respects the selected region.
+    }
+    @Test fun aSingleConfirmedRequirementCanRecommendWithoutCareerMatch() {
+        val profile = JSONObject().put("carrera", "Sistemas").put("educacion", "secundaria")
+        val candidate = job("one", "Auxiliar de almacén", "Requisitos: Educación secundaria. Experiencia general de 5 años.")
+        assertEquals("one", results(listOf(candidate), profile).rows("recomendaciones").single().text("id"))
+    }
+    @Test fun relatedCareersMatchAnyTermAndHaveBroaderFamilies() {
+        assertTrue(RecommendationEngine.affinity("Ingeniería de software y sistemas", "Informática") > 0)
+        assertTrue(RecommendationEngine.affinity("Ingeniería de software y sistemas", "Administración") > 0)
+        assertTrue(RecommendationEngine.affinity("Contabilidad", "Accounting") > 0)
+        assertTrue(RecommendationEngine.affinity("Educación", "Pedagogía") > 0)
+        assertEquals(0.0, RecommendationEngine.affinity("Enfermería", "Construcción civil"), .001)
+        val query = RecommendationEngine.discoveryQuery(JSONObject().put("carrera", "Software y sistemas"))
+        assertTrue(query.contains("software")); assertTrue(query.contains("sistemas")); assertTrue(query.contains("informatica")); assertTrue(query.contains("computacion")); assertTrue(query.contains("administracion"))
+    }
     @Test fun educationalLevelIsComparedWithoutInventingGraduation() {
         val job = JSONObject().put("descripcion", "Requisitos: Formación universitaria en Sistemas.")
         val secondary = RequirementAnalyzer.extra(job, JSONObject().put("educacion", "secundaria"))
@@ -66,7 +89,8 @@ class RecommendationEngineTest {
         assertTrue(scored.rows("requisitos").any { it.text("nombre") == "Habilidad: Docker" && it.text("estado") == "brecha" && it.optBoolean("obligatorio") })
         assertTrue(scored.rows("requisitos").any { it.text("nombre") == "Habilidad: AWS" && !it.optBoolean("obligatorio") })
         assertTrue(scored.optInt("puntaje") <= 45)
-        assertTrue(results(listOf(candidate), profile).rows("ofertas").isEmpty())
+        assertTrue(results(listOf(candidate), profile).rows("ofertas").isNotEmpty())
+        assertTrue(results(listOf(candidate), profile, defaultFilters().put("requisitos_confirmados", true)).rows("ofertas").isEmpty())
     }
     @Test fun desirableSkillsDoNotExcludeAndDutiesAreNotRequirements() {
         val candidate = job(desc = "Requisitos:\nPython obligatorio.\nDocker deseable.\nFunciones:\nUsar AWS y Java.")
@@ -125,9 +149,12 @@ class RecommendationEngineTest {
         val reset = results(jobs).rows("ofertas").first { it.text("id") == "c" }
         assertEquals(0.0, reset.getDouble("aprendizaje"), 0.0); assertTrue(reset.isNull("puntaje"))
     }
-    @Test fun incidentalAccountingSystemsDoNotMatchTechnology() {
-        val result = results(jobs = listOf(job(title = "Practicante contabilidad", desc = "Usar sistemas contables y realizar pagos.")), prefs = defaultFilters().put("cargo", "ingeniero de sistemas"))
-        assertEquals(0, result.rows("ofertas").size)
+    @Test fun descriptionMentionIsWeakerThanDirectCareerMatch() {
+        val incidental = job(title = "Practicante contabilidad", desc = "Usar sistemas contables y realizar pagos.")
+        val direct = job(title = "Desarrollador de software", desc = "Requisitos: Sistemas o Informática.")
+        val query = "ingeniero de sistemas"
+        assertTrue(RecommendationEngine.relevance(query, incidental) > 0)
+        assertTrue(RecommendationEngine.relevance(query, direct) > RecommendationEngine.relevance(query, incidental))
     }
     @Test fun incompleteProfileCannotReceivePerfectScore() {
         val result = results(profile = JSONObject().put("cargos_objetivo", "ingeniero de sistemas")).rows("ofertas").single()
@@ -202,7 +229,8 @@ class RecommendationEngineTest {
     @Test fun fitFilterExcludesKnownGapsAndHonorsUnknowns() {
         val candidate = job(title = "Practicante preprofesional", desc = "Experiencia mínima de 6 meses.")
         val profile = JSONObject().put("situacion", "Estudiante").put("experiencia", "Tengo 3 meses de experiencia")
-        assertTrue(results(listOf(candidate), profile).rows("ofertas").isEmpty())
+        assertTrue(results(listOf(candidate), profile).rows("ofertas").isNotEmpty())
+        assertTrue(results(listOf(candidate), profile, defaultFilters().put("requisitos_confirmados", true)).rows("ofertas").isEmpty())
         assertTrue(results(listOf(candidate), prefs = defaultFilters().put("requisitos_confirmados", true)).rows("ofertas").isEmpty())
         assertEquals(1, results(listOf(candidate), prefs = defaultFilters()).rows("ofertas").size)
     }

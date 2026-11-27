@@ -92,7 +92,8 @@ class JobsViewModel(application: Application) : AndroidViewModel(application) {
     private fun hasProfile(): Boolean = listOf("carrera", "habilidades", "cargos_objetivo").any { mutable.value.profile.text(it).isNotBlank() }
     private fun homeQuery(): JSONObject = mutable.value.filters.copyJson().apply {
         val profile = mutable.value.profile
-        put("cargo", profile.text("cargos_objetivo").ifBlank { profile.text("carrera") }.ifBlank { profile.text("habilidades").split(',').take(2).joinToString(" ") })
+        put("cargo", RecommendationEngine.discoveryQuery(profile))
+        put("ubicacion", ""); put("tipo", ""); put("region_seleccionada", false)
         put("ajustar_perfil", false); put("requisitos_confirmados", false)
     }
     fun refreshHome() = task(searching = true) {

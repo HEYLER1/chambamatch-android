@@ -10,12 +10,47 @@ import kotlin.math.*
 /** Ranking explicable y regresión logística local, sin servicios externos. */
 object RecommendationEngine {
     val lima: ZoneId = ZoneId.of("America/Lima")
-    private val stop = "de del la el los las en y o un una para con por al the and of to in se que es su como ingenieria profesional requisitos convocatoria trabajo".split(' ').toSet()
+    private val stop = "de del la el los las en y o un una para con por al the and of to in se que es su como ingenieria profesional requisitos convocatoria trabajo or".split(' ').toSet()
     private val areas = listOf(
-        listOf("sistemas", "informatica", "software", "programacion", "desarrollador", "developer", "tecnologia", "technology", "soporte tecnico", "ti", "it", "computacion", "sap", "odoo"),
+        listOf("sistemas", "informatica", "software", "computacion", "programacion", "desarrollador", "developer", "computer science", "information technology", "soporte tecnico", "sap", "odoo"),
         listOf("datos", "data", "analista de datos", "business intelligence", "power bi", "sql", "analytics"),
-        listOf("administracion", "administrativo", "gestion empresarial"), listOf("contabilidad", "contable", "contador", "cuentas por pagar")
+        listOf("administracion", "administrativo", "gestion empresarial", "business administration", "management"),
+        listOf("contabilidad", "contable", "contador", "accounting", "cuentas por pagar", "auditoria"),
+        listOf("economia", "finanzas", "finance", "economics", "banca"),
+        listOf("industrial", "logistica", "operaciones", "produccion", "supply chain"),
+        listOf("marketing", "publicidad", "mercadotecnia", "comunicacion", "comunicaciones"),
+        listOf("educacion", "pedagogia", "docente", "profesor", "teacher"),
+        listOf("medicina", "medico", "medical", "physician"),
+        listOf("enfermeria", "enfermero", "enfermera", "nursing", "nurse"),
+        listOf("derecho", "abogado", "legal", "law"),
+        listOf("civil", "construccion", "estructuras", "construction"),
+        listOf("arquitectura", "arquitecto", "architecture", "urbanismo"),
+        listOf("electrica", "electricidad", "electrotecnia", "electrical"),
+        listOf("electronica", "telecomunicaciones", "redes", "telecommunications"),
+        listOf("mecanica", "mecatronica", "mechanical", "mantenimiento industrial"),
+        listOf("psicologia", "psicologo", "psychology", "recursos humanos"),
+        listOf("agronomia", "agronomo", "agricultura", "agricola", "agriculture"),
+        listOf("ambiental", "medio ambiente", "environmental", "ecologia"),
+        listOf("turismo", "hoteleria", "hospitalidad", "hospitality"),
+        listOf("diseno", "diseñador", "design", "ux", "ui")
     )
+    // Cross-disciplinary opportunities are weaker signals than the same career family.
+    private val relatedAreas = listOf(
+        listOf("sistemas", "administracion", "datos", "industrial"),
+        listOf("administracion", "contabilidad", "economia", "finanzas", "logistica", "marketing"),
+        listOf("informatica", "electronica", "telecomunicaciones", "mecatronica"),
+        listOf("civil", "arquitectura", "ambiental"),
+        listOf("educacion", "psicologia", "recursos humanos")
+    )
+    fun discoveryQuery(profile: JSONObject): String {
+        val query = listOf("cargos_objetivo", "carrera").map { profile.text(it) }.filter { it.isNotBlank() }.joinToString(" ").ifBlank { profile.text("habilidades") }
+        val n = canon(query)
+        val families = areas.filter { group -> group.any { hasNormalized(n, it) } }
+        val primary = (tokens(query).toList() + families.flatMap { it.take(6) }).distinct().take(6)
+        val neighbors = relatedAreas.filter { group -> group.any { hasNormalized(n, it) || families.any { family -> it in family } } }.flatten().distinct().filter { it !in primary }
+        val terms = (primary + neighbors.take(2)).distinct().take(8)
+        return terms.joinToString(" OR ").take(200)
+    }
     private val aliases = mapOf("excel" to listOf("excel", "hojas de calculo"), "power bi" to listOf("power bi", "powerbi"), "javascript" to listOf("javascript", "js"), "atencion al cliente" to listOf("atencion al cliente", "servicio al cliente"))
     private val districts = listOf("san isidro", "miraflores", "surquillo", "surco", "la molina", "lurin", "san borja", "santa anita", "ate", "barranco", "chorrillos", "lima metropolitan")
     private val marks = Regex("\\p{M}+")
@@ -36,16 +71,17 @@ object RecommendationEngine {
         private val normalized = canon(query)
         private val words = normalizedTokens(normalized)
         private val groups = areas.filter { group -> group.any { hasNormalized(normalized, it) } }
+        private val related = relatedAreas.filter { group -> group.any { hasNormalized(normalized, it) || groups.any { family -> it in family } } }
         fun affinity(text: String): Double {
             if (words.isEmpty()) return 0.0
             val n = canon(text)
             val literal = words.intersect(normalizedTokens(n)).size.toDouble() / words.size
             val related = groups.any { group -> group.any { hasNormalized(n, it) } }
-            return max(literal, if (related) 0.6 else 0.0)
+            return max(literal, if (related) 0.6 else if (this.related.any { group -> group.any { hasNormalized(n, it) } }) 0.35 else 0.0)
         }
         fun relevance(job: JSONObject): Double {
             val academic = education.findAll(job.text("descripcion")).maxOfOrNull { affinity(it.groupValues[1]) } ?: 0.0
-            return max(affinity(job.text("titulo")), academic * 0.8)
+            return max(max(affinity(job.text("titulo")), academic * 0.8), affinity(job.text("descripcion")) * 0.5)
         }
     }
     fun affinity(query: String, text: String): Double = Matcher(query).affinity(text)
@@ -198,7 +234,7 @@ object RecommendationEngine {
         if (country.isNotBlank() && job.text("fuente") in listOf("practicas", "convocatorias") && canon(country) != "peru") reasons.add("país")
         if (country.isNotBlank() && job.text("fuente") == "linkedin" && CountryScope.confirmedCountry(countryText) != null && !CountryScope.matches(countryText, country)) reasons.add("país")
         if (prefs.optBoolean("ajustar_perfil", true)) {
-            if (job.rows("requisitos").any { it.text("estado") == "brecha" && it.optBoolean("obligatorio", true) }) reasons.add("requisitos no cumplidos")
+            if (prefs.optBoolean("requisitos_confirmados") && job.rows("requisitos").any { it.text("estado") == "brecha" && it.optBoolean("obligatorio", true) }) reasons.add("requisitos no cumplidos")
             if (prefs.optBoolean("requisitos_confirmados") && job.rows("requisitos").any { it.text("estado") == "por confirmar" && it.optBoolean("obligatorio", true) }) reasons.add("requisitos por confirmar")
         }
         val type = prefs.text("tipo"); val actual = job.text("tipo")
@@ -217,7 +253,7 @@ object RecommendationEngine {
         val model = train(jobs, feedback); val visible = mutableListOf<JSONObject>(); val excluded = mutableListOf<JSONObject>()
         val counts = mutableMapOf<String, Int>(); val sources = JSONObject(); val tracking = mutableListOf<JSONObject>(); val recommendations = mutableListOf<JSONObject>()
         val effective = profile.copyJson().apply { if (text("cargos_objetivo").isBlank()) put("cargos_objetivo", prefs.text("cargo")) }
-        val homePrefs = prefs.copyJson().apply { remove("cargo"); put("ajustar_perfil", false); put("requisitos_confirmados", false); put("vencidas", false) }
+        val homePrefs = prefs.copyJson().apply { remove("cargo"); remove("tipo"); remove("ubicacion"); put("region_seleccionada", false); put("ajustar_perfil", false); put("requisitos_confirmados", false); put("vencidas", false) }
         val goals = listOf("carrera", "cargos_objetivo").joinToString(" ") { profile.text(it) }
         val goalMatcher = Matcher(goals)
         val profileSkills = profile.text("habilidades").split(',').count { it.isNotBlank() }
@@ -228,7 +264,7 @@ object RecommendationEngine {
             val skillMatch = if (profileSkills == 0) 0.0 else home.strings("coincidencias").size.toDouble() / profileSkills
             val similarity = (if (goals.isBlank()) skillMatch else goalMatch * .7 + skillMatch * .3) + (home.number("aprendizaje") ?: 0.0) / 1000
             home.put("semejanza", (similarity * (.75 + .25 * (home.number("puntaje") ?: 0.0).coerceIn(0.0, 100.0) / 100)).coerceIn(0.0, 1.0))
-            val similar = goalMatch > 0 || home.strings("coincidencias").isNotEmpty()
+            val similar = goalMatch > 0 || home.strings("coincidencias").isNotEmpty() || home.rows("requisitos").any { it.text("estado") == "compatible" }
             if (similar && exclusions(home, homePrefs).isEmpty()) recommendations.add(home)
             val reasons = exclusions(job, prefs); job.put("excluida_por", JSONArray(reasons))
             if (job.optBoolean("guardada") || job.text("valoracion") == "interesa" || job.text("postulacion").isNotBlank()) tracking.add(job)

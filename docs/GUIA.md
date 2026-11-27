@@ -4,7 +4,7 @@ La app funciona en Android 8 o posterior **sin computadora, sin servidor y sin P
 
 ## Instalar y usar
 
-Compila o instala el APK de prueba (`apk/ChambaMatch-2.10.0.apk`, o `app/build/outputs/apk/debug/app-debug.apk` después de compilar) y abre **ChambaMatch Perú**. No hay pantalla de conexión ni claves de servidor.
+Compila o instala el APK de prueba (`apk/ChambaMatch-2.11.0.apk`, o `app/build/outputs/apk/debug/app-debug.apk` después de compilar) y abre **ChambaMatch Perú**. No hay pantalla de conexión ni claves de servidor.
 
 Instala la actualización sobre la app existente, sin desinstalar, para conservar tus datos.
 
@@ -127,3 +127,8 @@ La recarga requiere iniciar el gesto en el cuarto superior de Inicio, con la lis
 Se eliminan la marca superior y los párrafos repetidos de los formularios. Los controles usan etiquetas breves: Más opciones, Ajustar a mi perfil, Experiencia (meses), Revisar fechas y Mis datos. Se conservan los requisitos, las advertencias sobre permisos de trabajo, el significado de la preparación de documentos y la confirmación al restaurar una copia.
 
 Validación de 2.9.0: compilación, lint, 50 pruebas unitarias y 18 instrumentadas locales aprobadas en Android 17. Se comprueba la recarga desde arriba, que un gesto iniciado en el centro no la active y que volver al inicio mientras se desplaza una lista tampoco la active. Las consultas optativas de red se omitieron. Las capturas contienen ofertas ficticias de prueba.
+
+
+## Recomendaciones flexibles (2.11)
+
+Inicio muestra oportunidades con al menos una coincidencia de perfil: carrera o disciplina afín, habilidad mencionada o requisito compatible. No exige cumplir todos los requisitos. Las condiciones faltantes permanecen visibles. Puede recomendar de otras regiones del país elegido; seleccionar una región en Buscar limita sólo esa búsqueda. En Más opciones puedes activar Exigir todos los requisitos comprobados para una búsqueda estricta.

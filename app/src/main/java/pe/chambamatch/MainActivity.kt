@@ -225,7 +225,7 @@ private val types = listOf("" to "Cualquiera", "empleo" to "Empleo", "practicas"
             sources.filter { s.filters.text("ambito") !in listOf("pais", "global") || it.first in listOf("linkedin", "manual") }.forEach { (key, name) -> Check(name, key in s.filters.strings("fuentes"), enabled) { selected ->
                 val current = s.filters.strings("fuentes").toMutableSet(); if (selected) current.add(key) else current.remove(key); set("fuentes", JSONArray(current.toList()))
             } }
-            Check("Mostrar sólo requisitos comprobados con mi perfil", s.filters.optBoolean("requisitos_confirmados"), enabled) { set("requisitos_confirmados", it) }
+            Check("Exigir todos los requisitos comprobados", s.filters.optBoolean("requisitos_confirmados"), enabled) { set("requisitos_confirmados", it) }
             Check("Incluir fechas desconocidas", s.filters.optBoolean("sinfecha", true), enabled) { set("sinfecha", it) }
             Check("Incluir anuncios con datos incompletos", s.filters.optBoolean("desconocidos", true), enabled) { set("desconocidos", it) }
             Check("Mostrar vencidas", s.filters.optBoolean("vencidas"), enabled) { set("vencidas", it) }
