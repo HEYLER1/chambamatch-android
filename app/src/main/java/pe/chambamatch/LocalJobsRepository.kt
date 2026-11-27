@@ -110,7 +110,7 @@ class LocalJobsRepository(file: File, private val sources: JobSources = JobSourc
         val profile = initial.optJSONObject("perfil") ?: JSONObject()
         val query = filters.text("cargo").ifBlank { profile.text("cargos_objetivo").ifBlank { profile.text("carrera") } }.take(200)
         val location = filters.text("ubicacion").take(200).takeUnless(CountryScope::isKnownCountry).orEmpty(); val type = filters.text("tipo")
-        val sourceSlots = kotlinx.coroutines.sync.Semaphore(2)
+        val sourceSlots = kotlinx.coroutines.sync.Semaphore(3)
         val limit = 12
         val found = coroutineScope { selected.map { source -> async {
             sourceSlots.withPermit {

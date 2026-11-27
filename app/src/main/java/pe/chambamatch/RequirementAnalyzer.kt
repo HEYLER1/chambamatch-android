@@ -34,6 +34,13 @@ object RequirementAnalyzer {
             val isRequirement = section || mandatory.containsMatchIn(n) || optional.containsMatchIn(n)
             val desirable = desirableSection || optional.containsMatchIn(n)
             if (isRequirement && !Regex("no (?:se )?requiere|not required|nao requer").containsMatchIn(n)) {
+                val education = profile.text("educacion")
+                val educationLevels = listOf("secundaria" to Regex("secundaria|high school|ensino medio"), "tecnica" to Regex("(?:estudios|formacion|educacion|carrera|nivel) tecnic|technical degree|ensino tecnico"), "universitaria" to Regex("universitari|university|bachelor|college degree|ensino superior"))
+                val requiredEducation = educationLevels.filter { it.second.containsMatchIn(n) }.map { it.first }
+                if (requiredEducation.isNotEmpty()) {
+                    val state = when { education.isBlank() -> "por confirmar"; education in requiredEducation || "secundaria" in requiredEducation && education in listOf("tecnica", "universitaria") -> "compatible"; else -> "brecha" }
+                    add("Nivel educativo", state, "Anuncio: $line\nTu educación: ${education.ifBlank { "sin indicar" }}. La condición de egreso o titulación se revisa por separado.", desirable)
+                }
                 for (skill in skills) if (RecommendationEngine.contains(line, skill)) {
                     val level = Regex("basico|basic|intermedio|intermediate|avanzado|advanced|expert").find(n)?.value
                     val present = RecommendationEngine.contains(declared, skill) || skill == "Power BI" && RecommendationEngine.contains(declared, "PowerBI")

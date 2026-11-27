@@ -13,6 +13,24 @@ import java.io.File
 @RunWith(AndroidJUnit4::class)
 class LocalRepositoryTest {
     private fun file() = File.createTempFile("chambamatch-test-", ".json", InstrumentationRegistry.getInstrumentation().targetContext.cacheDir).apply { delete() }
+    @Test fun threeSourcesStartWithoutWaitingForAnotherSourceToFinish() = runBlocking {
+        val data = file()
+        val started = java.util.concurrent.atomic.AtomicInteger()
+        val allStarted = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val adapter = JobSources(budgetMillis = 5_000) { url ->
+            if (started.incrementAndGet() == 3) allStarted.complete(Unit)
+            release.await()
+            Jsoup.parse("<html></html>", url)
+        }
+        try {
+            val search = async { LocalJobsRepository(data, adapter).search(defaultFilters()) {} }
+            try { withTimeout(2_000) { allStarted.await() }; assertEquals(3, started.get()) }
+            finally { release.complete(Unit) }
+            search.await()
+            Unit
+        } finally { data.delete() }
+    }
     @Test fun homeRefreshDoesNotOverwriteSavedSearchPreferences() = runBlocking {
         val data = file()
         try {
@@ -29,7 +47,9 @@ class LocalRepositoryTest {
         try {
             val repository = LocalJobsRepository(a)
             val prefs = defaultFilters()
-            val id = repository.importJob(JSONObject().put("titulo", "Developer").put("descripcion", "Requisitos: Python obligatorio. Plazo para postular: 19 de octubre de 2026"), prefs).rows("ofertas").single().text("id")
+            val closing = java.time.LocalDate.now(java.time.ZoneId.of("America/Lima")).plusDays(14)
+            val closingText = closing.format(java.time.format.DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy", java.util.Locale.forLanguageTag("es")))
+            val id = repository.importJob(JSONObject().put("titulo", "Developer").put("descripcion", "Requisitos: Python obligatorio. Plazo para postular: $closingText"), prefs).rows("ofertas").single().text("id")
             repository.vote(id, "interesa", prefs)
             val tracked = repository.filter(prefs.copyJson().put("ubicacion", "Puno")).rows("seguimiento").single()
             val key = tracked.rows("requisitos").first().text("clave")
@@ -40,7 +60,7 @@ class LocalRepositoryTest {
             assertEquals("preparando", restored.text("postulacion"))
             assertTrue(key in restored.strings("preparados"))
             assertTrue(restored.rows("requisitos").any { it.text("estado") == "por confirmar" })
-            assertEquals("2026-10-19", restored.text("cierre"))
+            assertEquals(closing.toString(), restored.text("cierre"))
         } finally { a.delete(); b.delete() }
     }
     @Test fun worldCatalogAndBookmarksPersistWithoutTraining() = runBlocking {

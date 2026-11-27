@@ -4,21 +4,21 @@ La app funciona en Android 8 o posterior **sin computadora, sin servidor y sin P
 
 ## Instalar y usar
 
-Compila o instala el APK de prueba (`apk/ChambaMatch-2.9.0.apk`, o `app/build/outputs/apk/debug/app-debug.apk` después de compilar) y abre **ChambaMatch Perú**. No hay pantalla de conexión ni claves de servidor.
+Compila o instala el APK de prueba (`apk/ChambaMatch-2.10.0.apk`, o `app/build/outputs/apk/debug/app-debug.apk` después de compilar) y abre **ChambaMatch Perú**. No hay pantalla de conexión ni claves de servidor.
 
 Instala la actualización sobre la app existente, sin desinstalar, para conservar tus datos.
 
-1. Completa **Perfil** con tu carrera, condición académica, experiencia y habilidades.
-2. En **Buscar**, selecciona **País** entre 250 países y territorios, incluyendo Brasil, o **Todo el mundo**. Selecciona **Región** o **Cualquier región**; ambos controles son listas, sin escribir ubicaciones. Elige cargo, modalidad y tipo; **Más filtros y fuentes** contiene los ajustes adicionales.
-3. Pulsa **Buscar trabajos**. Se abre **Inicio** y aparecen los resultados conforme termina cada fuente. Puedes cancelar la búsqueda.
+1. En el primer inicio selecciona trabajo deseado, país y región, experiencia y educación. Técnica y Universitaria muestran Carrera y Situación. Datos opcionales contiene habilidades, idiomas y ciclo. Pulsa **Ver trabajos**; la información queda guardada. Puedes cambiarla después en **Perfil → Guardar**.
+2. En **Buscar**, selecciona **País** entre 250 países y territorios, incluyendo Brasil, o **Todo el mundo**. Selecciona **Región** o **Cualquier región**; ambos controles son listas, sin escribir ubicaciones. Elige cargo, modalidad y tipo; **Más opciones** contiene los ajustes adicionales.
+3. Pulsa **Buscar trabajos**. Los resultados aparecen debajo de los filtros conforme termina cada fuente. Puedes cancelar la búsqueda.
 4. En **Inicio**, revisa las evidencias del anuncio y los requisitos obligatorios o deseables. **Me interesa / No me interesa** personalizan el orden; puedes deshacer cada valoración. **Me interesa** y el marcador incorporan la oferta a **Seguimiento**, donde organizas la postulación y preparas cada requisito.
-5. Al cambiar filtros, las ofertas guardadas se filtran automáticamente. No necesita Internet. **Actualizar** vuelve a consultar las fuentes.
+5. Al cambiar filtros, las ofertas guardadas se filtran automáticamente. No necesita Internet. Para consultar de nuevo, desliza hacia abajo desde la parte superior de Inicio cuando la lista ya esté arriba.
 
 La app empieza sin anuncios simulados. Los filtros no se amplían automáticamente cuando no hay coincidencias; las alternativas se identifican como fuera de los filtros.
 
 ## Fuentes
 
-- **Prácticas.pe y Convocatorias de Trabajo:** lectura HTTPS desde Android de las páginas públicas, secciones relacionadas observadas y detalles de anuncios. Cada búsqueda tiene un límite de 12 anuncios por fuente, con un máximo de dos consultas HTTP simultáneas en toda la app. La cobertura es parcial; no revisa todo el portal.
+- **Prácticas.pe y Convocatorias de Trabajo:** lectura HTTPS desde Android de las páginas públicas, secciones relacionadas observadas y detalles de anuncios. Cada búsqueda tiene un límite de 12 anuncios por fuente, con un máximo de tres consultas HTTP simultáneas en toda la app. La cobertura es parcial; no revisa todo el portal.
 - **LinkedIn:** consulta acotada de listados y detalles públicos, sin cuenta, cookies, proxies ni evasión de bloqueos. Puede restringir la lectura o devolver anuncios sin descripción. Los avisos lo explican y no se inventan requisitos ni fechas. El botón **Abrir mi búsqueda en LinkedIn** permite buscar en el navegador; después puedes pegar una descripción en **Perfil → Añadir una oferta**. Los enlaces de LinkedIn importados quedan identificados como esa fuente.
 - **Añadir:** permite analizar localmente una descripción que pegues de cualquier anuncio. Las fechas son opcionales y deben corresponder a las que figure en el anuncio.
 

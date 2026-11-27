@@ -11,6 +11,16 @@ class RecommendationEngineTest {
     private fun job(id: String = "a", title: String = "Practicante de sistemas", desc: String = "Estudiante de Ingeniería de Sistemas. Python y SQL.") = JSONObject()
         .put("id", id).put("fuente", "linkedin").put("titulo", title).put("descripcion", desc).put("tipo", "empleo").put("ubicacion", "San Isidro, Peru").put("publicado", JSONObject.NULL).put("cierre", JSONObject.NULL)
     private fun results(jobs: List<JSONObject> = listOf(job()), profile: JSONObject = JSONObject(), prefs: JSONObject = defaultFilters(), feedback: JSONObject = JSONObject()) = RecommendationEngine.results(jobs, profile, prefs, feedback, now)
+    @Test fun educationalLevelIsComparedWithoutInventingGraduation() {
+        val job = JSONObject().put("descripcion", "Requisitos: Formación universitaria en Sistemas.")
+        val secondary = RequirementAnalyzer.extra(job, JSONObject().put("educacion", "secundaria"))
+        assertTrue(secondary.any { it.text("nombre") == "Nivel educativo" && it.text("estado") == "brecha" })
+        val minimumSecondary = RequirementAnalyzer.extra(JSONObject().put("descripcion", "Requisitos: Educación secundaria."), JSONObject().put("educacion", "universitaria"))
+        assertTrue(minimumSecondary.any { it.text("nombre") == "Nivel educativo" && it.text("estado") == "compatible" })
+        val university = RequirementAnalyzer.extra(job, JSONObject().put("educacion", "universitaria"))
+        assertTrue(university.any { it.text("nombre") == "Nivel educativo" && it.text("estado") == "compatible" })
+        assertTrue(university.none { it.text("nombre") == "Formación y condición" && it.text("estado") == "compatible" })
+    }
     @Test fun homeRecommendsSimilarJobsWithoutEightyPercentCutoff() {
         val candidate = job(title = "Developer Python", desc = "Requisitos: Python obligatorio.")
         val profile = JSONObject().put("habilidades", "Python").put("cargos_objetivo", "Developer Python")

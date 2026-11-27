@@ -100,6 +100,10 @@ private val types = listOf("" to "Cualquiera", "empleo" to "Empleo", "practicas"
         }
         return
     }
+    if (!s.profile.optBoolean("inicio_completo") && listOf("carrera", "habilidades", "cargos_objetivo").all { s.profile.text(it).isBlank() }) {
+        Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) { BasicProfile(s, vm, true) }
+        return
+    }
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().testTag(if (s.ready) "app-ready" else "app-loading")) {
         if (s.busy && tab != 0) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (tab != 0 && s.message !in listOf("Lista. Tu perfil y tus anuncios se guardan en este celular.", "Cargando tus datos del celular…")) Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -195,7 +199,7 @@ private val types = listOf("" to "Cualquiera", "empleo" to "Empleo", "practicas"
 @Composable private fun Search(s: JobsState, vm: JobsViewModel, search: () -> Unit) {
     var advanced by rememberSaveable { mutableStateOf(false) }
     fun set(key: String, value: Any) { vm.filters(JSONObject(s.filters.toString()).put(key, value)) }
-    val enabled = s.ready && !s.busy
+    val enabled = s.ready && (!s.busy || s.searching)
     Column(Modifier.fillMaxSize()) {
     Form(Modifier.weight(1f)) {
         Field("Cargo o palabras clave", s.filters.text("cargo"), enabled) { set("cargo", it.take(200)) }
@@ -232,27 +236,46 @@ private val types = listOf("" to "Cualquiera", "empleo" to "Empleo", "practicas"
             s.result.rows("ofertas").take(12).forEach { job -> key(job.text("id")) { JobCard(job, s.busy, vm) } }
         }
     }
-    Button(onClick = search, enabled = enabled, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).height(54.dp), shape = RoundedCornerShape(16.dp)) { LineIcon("search", Color.White); Spacer(Modifier.width(10.dp)); Text("Buscar trabajos", fontSize = 17.sp, fontWeight = FontWeight.Bold) }
+    Button(onClick = { if (s.searching) vm.cancelSearch() else search() }, enabled = enabled, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).height(54.dp), shape = RoundedCornerShape(16.dp)) { LineIcon("search", Color.White); Spacer(Modifier.width(10.dp)); Text(if (s.searching) "Detener búsqueda" else "Buscar trabajos", fontSize = 17.sp, fontWeight = FontWeight.Bold) }
     }
 }
 
-@Composable private fun Profile(s: JobsState, vm: JobsViewModel, more: (String) -> Unit) {
+@Composable private fun BasicProfile(s: JobsState, vm: JobsViewModel, first: Boolean = false, more: ((String) -> Unit)? = null) {
     var draft by rememberSaveable(s.profile.toString()) { mutableStateOf(s.profile.toString()) }
+    var location by rememberSaveable { mutableStateOf(s.filters.toString()) }
+    var advanced by rememberSaveable { mutableStateOf(false) }
     val profile = JSONObject(draft)
+    val filters = JSONObject(location)
     fun set(key: String, value: String) { draft = JSONObject(draft).put(key, value).toString() }
+    val enabled = !s.busy || s.searching
+    val country = WorldLocations.selected(s.countries, filters)
     Form {
-        Text("Perfil · 2.9.0", style = MaterialTheme.typography.titleLarge)
-        listOf("carrera" to "Carrera o especialidad", "cargos_objetivo" to "Cargos que te interesan", "habilidades" to "Habilidades (con comas)", "meses_experiencia" to "Experiencia (meses)", "ciclo" to "Ciclo actual", "experiencia" to "Experiencia e idiomas").forEach { (key, name) ->
-            Field(name, profile.text(key), !s.busy) { if (key !in listOf("meses_experiencia", "ciclo") || it.all(Char::isDigit)) set(key, it) }
+        Text(if (first) "Encuentra tu próximo trabajo" else "Mi perfil", style = MaterialTheme.typography.headlineSmall)
+        Field("¿En qué quieres trabajar?", profile.text("cargos_objetivo"), enabled) { set("cargos_objetivo", it.take(200)) }
+        GeoSelector("País", if (filters.text("ambito") == "global") "" else country?.name ?: "Peru", listOf("" to "Todo el mundo") + s.countries.map { it.name to it.label }, enabled) { value ->
+            location = WorldLocations.select(filters, s.countries.firstOrNull { it.name == value }).toString()
         }
-        val detected = RecommendationEngine.experienceMonths(profile.text("experiencia"))
-        if (profile.text("meses_experiencia").isBlank() && detected != null) Text("Experiencia reconocida en tu texto: $detected meses", color = MaterialTheme.colorScheme.secondary)
-        Choice("Situación académica", profile.text("situacion"), listOf("" to "Sin indicar") + listOf("Estudiante", "Egresado", "Bachiller", "Titulado").map { it to it }, !s.busy) { set("situacion", it) }
-        Button(onClick = { vm.saveProfile(JSONObject(draft)) }, enabled = s.ready && !s.busy, modifier = Modifier.fillMaxWidth()) { Text("Guardar perfil") }
-        TextButton(onClick = { more("añadir") }) { Text("Añadir una oferta") }
-        TextButton(onClick = { more("datos") }) { Text("Mis datos") }
+        GeoSelector("Región", filters.text("ubicacion"), listOf("" to "Cualquier región") + country?.regions.orEmpty().map { it to it }, enabled && country != null) { location = filters.copyJson().put("ubicacion", it).put("region_seleccionada", true).toString() }
+        val months = profile.number("meses_experiencia")?.toInt()
+        val experienceOptions = listOf("" to "Seleccionar", "0" to "Sin experiencia", "6" to "6 meses") + (1..50).map { (it * 12).toString() to if (it == 1) "1 año" else "$it años" }
+        Choice("Experiencia", profile.text("meses_experiencia"), if (months != null && experienceOptions.none { it.first == months.toString() }) experienceOptions + (months.toString() to "$months meses") else experienceOptions, enabled) { set("meses_experiencia", it) }
+        Choice("Educación", profile.text("educacion"), listOf("" to "Seleccionar", "secundaria" to "Secundaria", "tecnica" to "Técnica", "universitaria" to "Universitaria"), enabled) {
+            draft = profile.copyJson().apply { if (text("educacion").isNotBlank() && text("educacion") != it) { put("carrera", ""); put("situacion", "") }; put("educacion", it) }.toString()
+        }
+        if (profile.text("educacion") in listOf("tecnica", "universitaria")) {
+            Field("Carrera", profile.text("carrera"), enabled) { set("carrera", it.take(200)) }
+            Choice("Situación", profile.text("situacion"), listOf("" to "Seleccionar", "Estudiante" to "Estudiante", "Egresado" to "Egresado", "Titulado" to "Titulado") + if (profile.text("educacion") == "universitaria") listOf("Bachiller" to "Bachiller") else emptyList(), enabled) { set("situacion", it) }
+        }
+        Choice("Modalidad", filters.text("modalidad"), listOf("" to "Cualquiera", "presencial" to "Presencial", "hibrido" to "Híbrido", "remoto" to "Remoto"), enabled) { location = filters.copyJson().put("modalidad", it).toString() }
+        TextButton(onClick = { advanced = !advanced }) { Text(if (advanced) "Menos datos" else "Datos opcionales") }
+        if (advanced) {
+            listOf("habilidades" to "Habilidades (con comas)", "ciclo" to "Ciclo actual", "experiencia" to "Experiencia e idiomas").forEach { (key, label) -> Field(label, profile.text(key), enabled) { if (key != "ciclo" || it.all(Char::isDigit)) set(key, it) } }
+        }
+        Button(onClick = { vm.saveProfile(profile.put("inicio_completo", true), filters, refresh = first) }, enabled = enabled && profile.text("cargos_objetivo").isNotBlank() && months != null && profile.text("educacion").isNotBlank() && (profile.text("educacion") == "secundaria" || profile.text("carrera").isNotBlank()), modifier = Modifier.fillMaxWidth()) { Text(if (first) "Ver trabajos" else "Guardar") }
+        more?.let { action -> TextButton(onClick = { action("añadir") }) { Text("Añadir una oferta") }; TextButton(onClick = { action("datos") }) { Text("Mis datos") } }
     }
 }
+@Composable private fun Profile(s: JobsState, vm: JobsViewModel, more: (String) -> Unit) = BasicProfile(s, vm, more = more)
 @Composable private fun Tracking(s: JobsState, vm: JobsViewModel) {
     val jobs = s.result.rows("seguimiento")
     var mode by rememberSaveable { mutableStateOf("activa") }

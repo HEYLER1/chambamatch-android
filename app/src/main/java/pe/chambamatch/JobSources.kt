@@ -22,9 +22,9 @@ import java.time.LocalTime
 class PublicPages {
     private val allowed = setOf("www.practicas.pe", "practicas.pe", "www.convocatoriasdetrabajo.com", "convocatoriasdetrabajo.com", "www.linkedin.com", "linkedin.com", "pe.linkedin.com")
     companion object {
-        private val slots = Semaphore(2)
+        private val slots = Semaphore(3)
         private val client = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
-            .connectTimeout(8, TimeUnit.SECONDS).readTimeout(10, TimeUnit.SECONDS).callTimeout(15, TimeUnit.SECONDS).build()
+            .connectTimeout(4, TimeUnit.SECONDS).readTimeout(5, TimeUnit.SECONDS).callTimeout(7, TimeUnit.SECONDS).build()
     }
     suspend fun read(address: String): Document = withContext(Dispatchers.IO) {
         slots.withPermit {
@@ -172,7 +172,7 @@ object JobParser {
 }
 
 class JobSources(
-    private val budgetMillis: Long = 45_000,
+    private val budgetMillis: Long = 20_000,
     private val worker: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(2),
     private val readPage: suspend (String) -> Document = PublicPages()::read
 ) {
@@ -228,7 +228,7 @@ class JobSources(
         for (candidate in candidates) {
             currentCoroutineContext().ensureActive()
             if ("/oferta-convocatoria-" in candidate.url || "/oportunidad-laboral-" in candidate.url) direct.putIfAbsent(candidate.url, candidate)
-            else if (groups < 8) {
+            else if (groups < 3) {
                 groups++
                 val page = optional(candidate.url)
                 if (page == null) { failures++; continue }

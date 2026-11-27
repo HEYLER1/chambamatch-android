@@ -227,7 +227,7 @@ object RecommendationEngine {
             val goalMatch = goalMatcher.relevance(home)
             val skillMatch = if (profileSkills == 0) 0.0 else home.strings("coincidencias").size.toDouble() / profileSkills
             val similarity = (if (goals.isBlank()) skillMatch else goalMatch * .7 + skillMatch * .3) + (home.number("aprendizaje") ?: 0.0) / 1000
-            home.put("semejanza", similarity.coerceIn(0.0, 1.0))
+            home.put("semejanza", (similarity * (.75 + .25 * (home.number("puntaje") ?: 0.0).coerceIn(0.0, 100.0) / 100)).coerceIn(0.0, 1.0))
             val similar = goalMatch > 0 || home.strings("coincidencias").isNotEmpty()
             if (similar && exclusions(home, homePrefs).isEmpty()) recommendations.add(home)
             val reasons = exclusions(job, prefs); job.put("excluida_por", JSONArray(reasons))

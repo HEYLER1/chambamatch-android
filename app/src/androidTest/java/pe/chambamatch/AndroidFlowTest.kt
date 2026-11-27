@@ -30,11 +30,28 @@ class AndroidFlowTest {
                 ))).put("feedback", org.json.JSONObject()).put("busquedas", org.json.JSONObject()).toString())
             } else if (name.methodName == "returningToTopWhileScrollingDoesNotReload") {
                 file.writeText(org.json.JSONObject().put("perfil", org.json.JSONObject().put("habilidades", "Python")).put("ofertas", org.json.JSONArray((1..20).map { i -> org.json.JSONObject().put("id", "scroll-$i").put("fuente", "manual").put("titulo", "Developer Python $i").put("descripcion", "Requisitos: Python obligatorio.").put("empresa", "Prueba").put("ubicacion", "Lima") })).put("feedback", org.json.JSONObject()).put("busquedas", org.json.JSONObject()).toString())
-            } else file.writeText("""{"perfil":{},"ofertas":[],"feedback":{},"busquedas":{}}""")
+            } else if (name.methodName == "newUserSeesOnlyBasicSetupWithoutNetworkWait") file.writeText("""{"perfil":{},"ofertas":[],"feedback":{},"busquedas":{}}""")
+            else file.writeText("""{"perfil":{"inicio_completo":true},"ofertas":[],"feedback":{},"busquedas":{}}""")
         }
         override fun after() { backup?.let { file.writeBytes(it) } ?: file.delete() }
     }
     @get:Rule val rules: RuleChain = RuleChain.outerRule(name).around(fixture).around(compose)
+    @Test fun newUserSeesOnlyBasicSetupWithoutNetworkWait() {
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Encuentra tu próximo trabajo").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("¿En qué quieres trabajar?").assertExists()
+        compose.onNodeWithText("Carrera o especialidad").assertDoesNotExist()
+        compose.onNodeWithText("Experiencia (meses)").assertDoesNotExist()
+        compose.onNodeWithText("Ver trabajos").assertIsNotEnabled()
+        compose.onNodeWithText("Experiencia: Seleccionar").performClick()
+        compose.onNodeWithText("Sin experiencia").performClick()
+        compose.onNodeWithText("Experiencia: Sin experiencia").assertExists()
+        compose.onNodeWithText("Educación: Seleccionar").performScrollTo().performClick()
+        compose.onNodeWithText("Universitaria").performClick()
+        compose.onNodeWithText("Carrera").assertExists()
+        compose.onNodeWithText("Educación: Universitaria").performScrollTo().performClick()
+        compose.onNodeWithText("Secundaria").performClick()
+        compose.onNodeWithText("Carrera").assertDoesNotExist()
+    }
     @Test fun cachedOffersAppearOnHomeBeforeOpeningSearch() {
         compose.waitUntil(15_000) { compose.onAllNodesWithTag("app-ready").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Para ti · ≥80%").assertDoesNotExist()
@@ -79,10 +96,15 @@ class AndroidFlowTest {
         compose.onNodeWithText("Conexión").assertDoesNotExist()
         InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("screencap -p /data/local/tmp/chamba-home-preview.png").use { android.os.ParcelFileDescriptor.AutoCloseInputStream(it).readBytes() }
         compose.onNodeWithText("Perfil").performClick()
-        compose.onNodeWithText("Carrera o especialidad").performTextInput("Sistemas")
-        compose.onNodeWithText("Habilidades (con comas)").performTextInput("Python, SQL")
-        compose.onNodeWithText("Guardar perfil").performScrollTo().performClick()
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("Perfil y preferencias guardados en este celular.").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("¿En qué quieres trabajar?").performTextInput("Sistemas")
+        compose.onNodeWithText("Experiencia: Seleccionar").performScrollTo().performClick()
+        compose.onNodeWithText("Sin experiencia").performClick()
+        compose.onNodeWithText("Educación: Seleccionar").performScrollTo().performClick()
+        compose.onNodeWithText("Secundaria").performClick()
+        compose.onNodeWithText("Datos opcionales").performScrollTo().performClick()
+        compose.onNodeWithText("Habilidades (con comas)").performScrollTo().performTextInput("Python, SQL")
+        compose.onNodeWithText("Guardar").performScrollTo().performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Perfil guardado.").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Añadir una oferta").performScrollTo().performClick()
         compose.onNodeWithText("Título").performTextInput("Oferta de prueba: desarrollador")
         compose.onNodeWithText("Empresa").performScrollTo().performTextInput("Entidad de prueba")
@@ -142,10 +164,13 @@ class AndroidFlowTest {
         compose.onNodeWithText("Región: Cualquier región").assertExists()
         compose.onNodeWithText("País de búsqueda (ej. España, United States)").assertDoesNotExist()
         compose.onNodeWithText("Perfil").performClick()
-        compose.onNodeWithText("Experiencia e idiomas").performScrollTo().performTextInput("Tengo seis meses de experiencia")
-        compose.onNodeWithText("Experiencia reconocida en tu texto: 6.0 meses").performScrollTo().assertExists()
-        compose.onNodeWithText("Guardar perfil").performScrollTo().performClick()
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("Perfil y preferencias guardados en este celular.").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("¿En qué quieres trabajar?").performTextInput("Developer")
+        compose.onNodeWithText("Experiencia: Seleccionar").performScrollTo().performClick()
+        compose.onNodeWithText("6 meses").performClick()
+        compose.onNodeWithText("Educación: Seleccionar").performScrollTo().performClick()
+        compose.onNodeWithText("Secundaria").performClick()
+        compose.onNodeWithText("Guardar").performScrollTo().performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Perfil guardado.").fetchSemanticsNodes().isNotEmpty() }
     }
 
 }

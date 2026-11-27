@@ -2,9 +2,9 @@
 
 Aplicación autónoma en **Kotlin y Jetpack Compose** para buscar empleos, comparar requisitos con tu experiencia y organizar postulaciones. Funciona en **Android 8 o posterior**, con tu perfil y aprendizaje guardados en el celular.
 
-**Versión 2.9.0 · Android job finder · job matching · employment tracker**
+**Versión 2.10.0 · Android job finder · job matching · employment tracker**
 
-[Descargar APK 2.9.0](https://github.com/HEYLER1/chambamatch-android/raw/refs/heads/main/apk/ChambaMatch-2.9.0.apk) · [Guía completa](docs/GUIA.md) · [Investigación y referencias](REFERENCIAS.md)
+[Descargar APK 2.10.0](https://github.com/HEYLER1/chambamatch-android/raw/refs/heads/main/apk/ChambaMatch-2.10.0.apk) · [Guía completa](docs/GUIA.md) · [Investigación y referencias](REFERENCIAS.md)
 
 ## Qué puedes hacer
 
@@ -28,8 +28,8 @@ Las ofertas de la captura de Inicio son ficticias y se utilizan exclusivamente e
 
 ## Instalar y empezar
 
-1. Descarga la [APK de prueba 2.5.0](https://github.com/HEYLER1/chambamatch-android/raw/refs/heads/main/apk/ChambaMatch-2.9.0.apk) e instálala. Si ya usas ChambaMatch, instala encima **sin desinstalar** para conservar tus datos.
-2. En **Perfil**, completa tu información real: carrera, habilidades y experiencia. Puedes escribir una duración clara, como «Tengo seis meses de experiencia», o indicar tus meses totales.
+1. Descarga la [APK de prueba 2.5.0](https://github.com/HEYLER1/chambamatch-android/raw/refs/heads/main/apk/ChambaMatch-2.10.0.apk) e instálala. Si ya usas ChambaMatch, instala encima **sin desinstalar** para conservar tus datos.
+2. Al abrir por primera vez, elige el trabajo que buscas, país y región, experiencia y educación. Si seleccionas Técnica o Universitaria, indica tu carrera. Los demás datos son opcionales. Se guardan en el celular.
 3. En **Buscar**, selecciona país, región, modalidad, cargo y tipo de oportunidad. Pulsa **Buscar trabajos**.
 4. Revisa en **Inicio** la evidencia de requisitos. **Me interesa** o el marcador incorporan la oferta a **Seguimiento**.
 5. En **Seguimiento**, prepara los requisitos, organiza el estado y revisa los cierres. **Revisar fechas en las fuentes** consulta las ofertas seleccionadas y conserva los datos anteriores si falla una fuente.
@@ -101,3 +101,10 @@ La recarga requiere iniciar el gesto en el cuarto superior de Inicio, con la lis
 Se eliminan la marca superior y los párrafos repetidos de los formularios. Los controles usan etiquetas breves: Más opciones, Ajustar a mi perfil, Experiencia (meses), Revisar fechas y Mis datos. Se conservan los requisitos, las advertencias sobre permisos de trabajo, el significado de la preparación de documentos y la confirmación al restaurar una copia.
 
 Validación de 2.9.0: compilación, lint, 50 pruebas unitarias y 18 instrumentadas locales aprobadas en Android 17. Se comprueba la recarga desde arriba, que un gesto iniciado en el centro no la active y que volver al inicio mientras se desplaza una lista tampoco la active. Las consultas optativas de red se omitieron. Las capturas contienen ofertas ficticias de prueba.
+
+
+## Cambios de 2.10.0
+
+El arranque lee los datos locales sin esperar consultas de Internet. Si faltan recomendaciones, las busca después de mostrar la pantalla. Las tres fuentes pueden consultarse en paralelo, con un presupuesto de 20 segundos por fuente y 7 segundos por petición HTTP; se conservan los resultados parciales al agotarse el tiempo. La red y el procesamiento del dispositivo pueden añadir tiempo: no se garantiza recibir anuncios cuando una fuente bloquea o no responde. Cambiar un filtro cancela la búsqueda anterior y aplica el filtro local.
+
+El perfil básico pide trabajo deseado, ubicación, experiencia mediante selección y educación (secundaria, técnica o universitaria). La carrera y situación aparecen para estudios técnicos o universitarios; habilidades, idiomas y ciclo quedan en Datos opcionales. El nivel educativo se compara con requisitos explícitos y el ajuste a requisitos influye en el orden de las recomendaciones.

@@ -34,12 +34,6 @@ class JobsViewModel(application: Application) : AndroidViewModel(application) {
                 val filters = WorldLocations.migrate(countries, mutable.value.filters)
                 accept(repository.filter(filters))
                 mutable.update { it.copy(countries = countries, filters = filters) }
-                if (hasProfile() && mutable.value.result.rows("recomendaciones").isEmpty()) {
-                    withTimeoutOrNull(12_000) {
-                        repository.search(homeQuery(), persistPreferences = false, onSource = { accept(it) }) { }
-                    }
-                    accept(repository.filter(filters))
-                }
                 mutable.update { it.copy(message = "Lista. Tu perfil y tus anuncios se guardan en este celular.") }
             } finally { mutable.update { it.copy(ready = true) } }
         }
@@ -63,11 +57,15 @@ class JobsViewModel(application: Application) : AndroidViewModel(application) {
                 throw e
             } catch (e: Exception) {
                 if (run == generation) mutable.update { it.copy(message = e.message ?: "No se pudo completar la operación. Tus ofertas guardadas se conservan.") }
-            } finally { if (run == generation) mutable.update { it.copy(busy = false, searching = false) } }
+            } finally { if (run == generation) {
+                mutable.update { it.copy(busy = false, searching = false) }
+                if (mutable.value.ready && mutable.value.message == "Lista. Tu perfil y tus anuncios se guardan en este celular." && hasProfile() && mutable.value.result.rows("recomendaciones").isEmpty()) refreshHome()
+            } }
         }
     }
     fun cancelSearch() { if (mutable.value.searching) { mutable.update { it.copy(message = "Deteniendo búsqueda…") }; running?.cancel() } }
     fun filters(value: JSONObject) {
+        if (mutable.value.searching) { ++generation; running?.cancel(); mutable.update { it.copy(busy = false, searching = false) } }
         if (mutable.value.busy) return
         val current = value.copyJson()
         mutable.update { it.copy(filters = current) }
@@ -103,8 +101,14 @@ class JobsViewModel(application: Application) : AndroidViewModel(application) {
         accept(repository.filter(mutable.value.filters))
         mutable.update { it.copy(message = if (result.optInt("cantidad") == 0) "No se recibieron anuncios nuevos. Las ofertas guardadas se conservaron." else "Recomendaciones actualizadas según tu perfil.") }
     }
-    fun saveProfile(profile: JSONObject) = task {
-        accept(repository.saveProfile(profile, mutable.value.filters)); mutable.value = mutable.value.copy(message = "Perfil y preferencias guardados en este celular.")
+    fun saveProfile(profile: JSONObject, preferences: JSONObject = mutable.value.filters, refresh: Boolean = false) {
+        if (mutable.value.searching) { ++generation; running?.cancel(); mutable.update { it.copy(busy = false, searching = false) } }
+        task {
+        accept(repository.saveProfile(profile, preferences), true)
+        mutable.update { it.copy(message = "Perfil guardado.") }
+        val saving = running
+        if (refresh) viewModelScope.launch { saving?.join(); refreshHome() }
+        }
     }
     fun saveJob(id: String) = task {
         accept(repository.saveJob(id, mutable.value.filters))
