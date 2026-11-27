@@ -2,9 +2,9 @@
 
 Aplicación autónoma en **Kotlin y Jetpack Compose** para buscar empleos, comparar requisitos con tu experiencia y organizar postulaciones. Funciona en **Android 8 o posterior**, con tu perfil y aprendizaje guardados en el celular.
 
-**Versión 2.11.0 · Android job finder · job matching · employment tracker**
+**Versión 2.12.0 · Android job finder · job matching · employment tracker**
 
-[Descargar APK 2.11.0](https://github.com/HEYLER1/chambamatch-android/raw/refs/heads/main/apk/ChambaMatch-2.11.0.apk) · [Guía completa](docs/GUIA.md) · [Investigación y referencias](REFERENCIAS.md)
+[Descargar APK 2.12.0](https://github.com/HEYLER1/chambamatch-android/raw/refs/heads/main/apk/ChambaMatch-2.12.0.apk) · [Guía completa](docs/GUIA.md) · [Investigación y referencias](REFERENCIAS.md)
 
 ## Qué puedes hacer
 
@@ -28,7 +28,7 @@ Las ofertas de la captura de Inicio son ficticias y se utilizan exclusivamente e
 
 ## Instalar y empezar
 
-1. Descarga la [APK de prueba 2.5.0](https://github.com/HEYLER1/chambamatch-android/raw/refs/heads/main/apk/ChambaMatch-2.11.0.apk) e instálala. Si ya usas ChambaMatch, instala encima **sin desinstalar** para conservar tus datos.
+1. Descarga la [APK de prueba 2.5.0](https://github.com/HEYLER1/chambamatch-android/raw/refs/heads/main/apk/ChambaMatch-2.12.0.apk) e instálala. Si ya usas ChambaMatch, instala encima **sin desinstalar** para conservar tus datos.
 2. Al abrir por primera vez, elige el trabajo que buscas, país y región, experiencia y educación. Si seleccionas Técnica o Universitaria, indica tu carrera. Los demás datos son opcionales. Se guardan en el celular.
 3. En **Buscar**, selecciona país, región, modalidad, cargo y tipo de oportunidad. Pulsa **Buscar trabajos**.
 4. Revisa en **Inicio** la evidencia de requisitos. **Me interesa** o el marcador incorporan la oferta a **Seguimiento**.
@@ -115,3 +115,14 @@ El perfil básico pide trabajo deseado, ubicación, experiencia mediante selecci
 Inicio recomienda con una coincidencia de carrera, habilidad o requisito comprobado, aunque existan otros requisitos pendientes o no cumplidos. Por ejemplo, ser estudiante puede bastar para mostrar una oportunidad que exige cinco años de experiencia: el requisito de experiencia sigue marcado como brecha. La búsqueda estricta sólo se aplica al activar Exigir todos los requisitos comprobados.
 
 Las recomendaciones y sus consultas abarcan otras regiones del país elegido y otros tipos de contrato. El filtro de región de Buscar permanece independiente. Las carreras compuestas se comparan por cualquiera de sus términos, también en la descripción; un catálogo de familias y relaciones reconoce sistemas, software, computación, informática y desarrollo, además de áreas de administración, salud, educación, ingeniería y otras. Las relaciones entre disciplinas son señales más débiles y no acreditan equivalencia de títulos. Las consultas de descubrimiento incluyen términos alternativos; las fuentes pueden limitar los resultados.
+
+
+## Avisos de mejores ofertas (2.12.0)
+
+En **Perfil**, activa **Avisarme de mejores ofertas en mi ubicación** y acepta el permiso de notificaciones. Usa tu región guardada; no solicita GPS. Si no elegiste una región, compara las recomendaciones del país elegido. La primera revisión fija una referencia sin avisar de todo lo existente. Después avisa de una oferta nueva con mayor similitud que la mejor oferta vigente ya revisada en esa ubicación. Las ofertas rechazadas, vencidas, de otra región o con ubicación desconocida cuando elegiste región no generan avisos.
+
+Guarda la referencia y las ofertas revisadas para evitar repeticiones; cambiar perfil o ubicación establece una nueva referencia. El aviso conserva las diferencias de requisitos y abre el enlace original al tocarlo. Se puede desactivar en Perfil.
+
+Las consultas se programan aproximadamente cada hora con conexión y batería suficiente, incluso con la app cerrada normalmente. Android puede aplazarlas; no es vigilancia instantánea. Las fuentes pueden bloquear o limitar el acceso. Las búsquedas manuales también comprueban si hay una oferta mejor. Los datos y el estado de avisos permanecen en el celular. La escritura se sincroniza entre la pantalla y el servicio para conservar cambios concurrentes.
+
+Referencias: [permiso de notificaciones de Android](https://developer.android.com/develop/ui/compose/notifications/notification-permission), [programación periódica de JobScheduler](https://developer.android.com/reference/android/app/job/JobInfo.Builder#setPeriodic(long)).

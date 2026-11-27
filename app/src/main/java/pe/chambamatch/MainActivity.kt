@@ -70,6 +70,15 @@ class MainActivity : ComponentActivity() {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { JobsScreen() }
             }
         }
+        openAlert(intent)
+    }
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); openAlert(intent) }
+    private fun openAlert(intent: Intent) {
+        val uri = intent.data
+        if (intent.action == Intent.ACTION_VIEW && uri?.scheme == "https") {
+            intent.action = Intent.ACTION_MAIN; intent.data = null
+            runCatching { startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+        }
     }
 }
 private val sources = listOf("practicas" to "Prácticas.pe", "convocatorias" to "Convocatorias de Trabajo", "linkedin" to "LinkedIn", "manual" to "Importadas")
@@ -240,6 +249,25 @@ private val types = listOf("" to "Cualquiera", "empleo" to "Empleo", "practicas"
     }
 }
 
+@Composable private fun AlertSettings(vm: JobsViewModel) {
+    val context = LocalContext.current
+    val manager = context.getSystemService(android.app.NotificationManager::class.java)
+    var enabled by remember { mutableStateOf(JobAlerts.enabled(context) && manager.areNotificationsEnabled()) }
+    val permissionPrefs = context.getSharedPreferences("job-alerts", android.content.Context.MODE_PRIVATE)
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        permissionPrefs.edit().putBoolean("permission_requested", true).apply()
+        enabled = granted; vm.alerts(granted)
+    }
+    Check("Avisarme de mejores ofertas en mi ubicación", enabled, true) { checked ->
+        if (!checked) { enabled = false; vm.alerts(false) }
+        else if (android.os.Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            if (permissionPrefs.getBoolean("permission_requested", false)) context.startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName))
+            else permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
+        else if (!manager.areNotificationsEnabled()) context.startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName))
+        else { enabled = true; vm.alerts(true) }
+    }
+}
 @Composable private fun BasicProfile(s: JobsState, vm: JobsViewModel, first: Boolean = false, more: ((String) -> Unit)? = null) {
     var draft by rememberSaveable(s.profile.toString()) { mutableStateOf(s.profile.toString()) }
     var location by rememberSaveable { mutableStateOf(s.filters.toString()) }
@@ -272,6 +300,7 @@ private val types = listOf("" to "Cualquiera", "empleo" to "Empleo", "practicas"
             listOf("habilidades" to "Habilidades (con comas)", "ciclo" to "Ciclo actual", "experiencia" to "Experiencia e idiomas").forEach { (key, label) -> Field(label, profile.text(key), enabled) { if (key != "ciclo" || it.all(Char::isDigit)) set(key, it) } }
         }
         Button(onClick = { vm.saveProfile(profile.put("inicio_completo", true), filters, refresh = first) }, enabled = enabled && profile.text("cargos_objetivo").isNotBlank() && months != null && profile.text("educacion").isNotBlank() && (profile.text("educacion") == "secundaria" || profile.text("carrera").isNotBlank()), modifier = Modifier.fillMaxWidth()) { Text(if (first) "Ver trabajos" else "Guardar") }
+        if (!first) AlertSettings(vm)
         more?.let { action -> TextButton(onClick = { action("añadir") }) { Text("Añadir una oferta") }; TextButton(onClick = { action("datos") }) { Text("Mis datos") } }
     }
 }

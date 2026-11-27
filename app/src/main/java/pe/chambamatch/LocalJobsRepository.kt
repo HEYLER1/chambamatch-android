@@ -14,24 +14,26 @@ import java.util.UUID
 /** Archivo privado escrito de forma atómica; no envía el perfil ni las valoraciones a las fuentes. */
 class LocalJobsRepository(file: File, private val sources: JobSources = JobSources()) {
     private val storage = AtomicFile(file)
-    private val mutex = Mutex()
+    companion object { private val storageMutex = Mutex(); private val revision = java.util.concurrent.atomic.AtomicLong() }
+    private val mutex = storageMutex
+    private var cachedRevision = -1L
     private var cachedData: JSONObject? = null
     private var cachedStamp = -1L
     private val cpu = Dispatchers.Default.limitedParallelism(2)
     private fun empty() = JSONObject().put("perfil", JSONObject()).put("ofertas", JSONArray()).put("feedback", JSONObject()).put("busquedas", JSONObject())
     private fun read(): JSONObject {
         val stamp = storage.baseFile.lastModified()
-        cachedData?.takeIf { stamp == cachedStamp }?.let { return it }
+        cachedData?.takeIf { stamp == cachedStamp && cachedRevision == revision.get() }?.let { return it }
         val data = if (!storage.baseFile.exists()) empty() else storage.openRead().bufferedReader(Charsets.UTF_8).use { JSONObject(it.readText()) }
         // Duplicate ids from an imported/old copy must never reach LazyColumn keys.
         data.put("ofertas", JSONArray(data.rows("ofertas").distinctBy { it.text("id") }))
-        cachedData = data; cachedStamp = stamp
+        cachedData = data; cachedStamp = stamp; cachedRevision = revision.get()
         return data
     }
     private fun write(data: JSONObject) {
         storage.baseFile.parentFile?.mkdirs()
         val stream = storage.startWrite()
-        try { stream.write(data.toString().toByteArray(Charsets.UTF_8)); storage.finishWrite(stream); cachedData = data; cachedStamp = storage.baseFile.lastModified() }
+        try { stream.write(data.toString().toByteArray(Charsets.UTF_8)); storage.finishWrite(stream); cachedData = data; cachedStamp = storage.baseFile.lastModified(); cachedRevision = revision.incrementAndGet() }
         catch (e: Exception) { storage.failWrite(stream); throw e }
     }
     private fun result(data: JSONObject, filters: JSONObject): JSONObject {

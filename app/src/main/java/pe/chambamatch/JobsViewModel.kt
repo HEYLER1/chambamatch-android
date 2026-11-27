@@ -31,6 +31,7 @@ class JobsViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 val countries = WorldLocations.load(application)
                 val result = repository.load(); accept(result, true)
+                withContext(Dispatchers.IO) { if (JobAlerts.enabled(application)) { JobAlerts.configure(application, true); JobAlerts.observe(application, result, false) } }
                 val filters = WorldLocations.migrate(countries, mutable.value.filters)
                 accept(repository.filter(filters))
                 mutable.update { it.copy(countries = countries, filters = filters) }
@@ -63,6 +64,10 @@ class JobsViewModel(application: Application) : AndroidViewModel(application) {
             } }
         }
     }
+    private suspend fun checkAlerts(result: JSONObject) = withContext(Dispatchers.IO) { JobAlerts.observe(getApplication(), result, true) }
+    fun alerts(enabled: Boolean) { viewModelScope.launch(Dispatchers.IO) {
+        JobAlerts.configure(getApplication(), enabled, if (enabled) repository.load() else null)
+    } }
     fun cancelSearch() { if (mutable.value.searching) { mutable.update { it.copy(message = "Deteniendo búsqueda…") }; running?.cancel() } }
     fun filters(value: JSONObject) {
         if (mutable.value.searching) { ++generation; running?.cancel(); mutable.update { it.copy(busy = false, searching = false) } }
@@ -85,6 +90,7 @@ class JobsViewModel(application: Application) : AndroidViewModel(application) {
         val run = generation
         val result = repository.search(filters, refresh = refresh, onSource = { partial ->
             withContext(Dispatchers.Main) { ensureActive(); if (run == generation) accept(partial) }
+            checkAlerts(partial)
         }) { message -> if (run == generation) mutable.update { it.copy(message = message) } }
         accept(result)
         mutable.update { it.copy(message = "${result.rows("ofertas").size} coincidencias · ${result.optInt("cantidad")} anuncios revisados. Tus filtros se guardaron.") }
@@ -98,7 +104,7 @@ class JobsViewModel(application: Application) : AndroidViewModel(application) {
     }
     fun refreshHome() = task(searching = true) {
         if (!hasProfile()) { accept(repository.filter(mutable.value.filters)); mutable.update { it.copy(message = "Completa y guarda tu perfil para personalizar las ofertas.") }; return@task }
-        val result = repository.search(homeQuery(), refresh = true, persistPreferences = false, onSource = { accept(it) }) { }
+        val result = repository.search(homeQuery(), refresh = true, persistPreferences = false, onSource = { accept(it); checkAlerts(it) }) { }
         accept(repository.filter(mutable.value.filters))
         mutable.update { it.copy(message = if (result.optInt("cantidad") == 0) "No se recibieron anuncios nuevos. Las ofertas guardadas se conservaron." else "Recomendaciones actualizadas según tu perfil.") }
     }

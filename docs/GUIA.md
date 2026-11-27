@@ -4,7 +4,7 @@ La app funciona en Android 8 o posterior **sin computadora, sin servidor y sin P
 
 ## Instalar y usar
 
-Compila o instala el APK de prueba (`apk/ChambaMatch-2.11.0.apk`, o `app/build/outputs/apk/debug/app-debug.apk` después de compilar) y abre **ChambaMatch Perú**. No hay pantalla de conexión ni claves de servidor.
+Compila o instala el APK de prueba (`apk/ChambaMatch-2.12.0.apk`, o `app/build/outputs/apk/debug/app-debug.apk` después de compilar) y abre **ChambaMatch Perú**. No hay pantalla de conexión ni claves de servidor.
 
 Instala la actualización sobre la app existente, sin desinstalar, para conservar tus datos.
 
@@ -132,3 +132,10 @@ Validación de 2.9.0: compilación, lint, 50 pruebas unitarias y 18 instrumentad
 ## Recomendaciones flexibles (2.11)
 
 Inicio muestra oportunidades con al menos una coincidencia de perfil: carrera o disciplina afín, habilidad mencionada o requisito compatible. No exige cumplir todos los requisitos. Las condiciones faltantes permanecen visibles. Puede recomendar de otras regiones del país elegido; seleccionar una región en Buscar limita sólo esa búsqueda. En Más opciones puedes activar Exigir todos los requisitos comprobados para una búsqueda estricta.
+
+
+## Activar avisos
+
+En Perfil activa Avisarme de mejores ofertas en mi ubicación y permite las notificaciones de Android. Toma como referencia la región que hayas guardado, sin acceder al GPS. La primera revisión establece una referencia; después avisa de ofertas nuevas que mejoren la coincidencia anterior. Si no elegiste región, abarca el país seleccionado. Al tocar el aviso se abre el anuncio original.
+
+Revisa con Internet aproximadamente cada hora, sujeto a batería, restricciones de Android y disponibilidad de las fuentes. No promete avisos inmediatos. También comprueba mejoras durante las búsquedas que hagas en la app. Para parar los avisos, desactiva el selector en Perfil.
